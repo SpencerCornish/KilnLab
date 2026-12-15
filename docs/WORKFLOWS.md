@@ -516,5 +516,5 @@ This is the original list from the first mapping, re-checked against the code af
 
 12. **A firing accepted while full can never be announced** (D69), even if space opens up later.
 13. **A proposal that joins a waiting firing skips KM review** and is approved as is (D65). A large share could overfill
-    the firing; the KM can still decline the request before START.
-14. **Declined firings aren't in KMs' home lists** (open question 16).
+    the firing; the KM is told and can still decline the request before START (D75).
+14. **Declined firings aren't in KMs' home lists.** The owner decided to keep it that way (D77).
