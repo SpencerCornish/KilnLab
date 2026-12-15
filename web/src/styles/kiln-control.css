@@ -262,6 +262,12 @@ a.kc-plate, .kc-plate--link { display: block; color: inherit; text-decoration: n
 .kc-calendar__legend-swatch { display: inline-block; width: 14px; height: 14px; border: 1px solid var(--rule); }
 .kc-calendar__legend-swatch--firing { width: 17px; height: 15px; background: var(--kiln-orange); border-color: var(--kiln-orange); border-radius: var(--radius-key); }
 .kc-calendar__legend-swatch--blackout { background: repeating-linear-gradient(135deg, transparent 0 3px, var(--rule) 3px 4px); }
+/* Cooling / unload day: the day after a firing (D64). background-color only, so a blackout's hatching still shows. */
+.kc-calendar td[data-cooling] { background-color: color-mix(in srgb, var(--readout-amber) 22%, transparent); }
+.kc-calendar td[data-cooling]:hover > .kc-calendar__tip,
+.kc-calendar td[data-cooling]:focus > .kc-calendar__tip { display: flex; }
+.kc-calendar td[data-cooling]:has(.kc-calendar__firing:hover) > .kc-calendar__tip { display: none; }
+.kc-calendar__legend-swatch--cooling { background: color-mix(in srgb, var(--readout-amber) 22%, transparent); }
 
 /* App chrome */
 .kc-header {

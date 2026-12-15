@@ -65,3 +65,8 @@ export function fromInputValue(value: string, tz: string): string | null {
   const [, y, mo, d, h, mi] = m.map(Number)
   return new Date(new TZDate(y!, mo! - 1, d!, h!, mi!, tz).getTime()).toISOString()
 }
+
+/** The calendar day n days after ymd (yyyy-MM-dd); n may be negative. */
+export function shiftDay(ymd: string, n: number): string {
+  return format(addDays(parseDay(ymd), n), 'yyyy-MM-dd')
+}
