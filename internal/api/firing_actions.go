@@ -601,6 +601,9 @@ func (s *Server) reschedule(ctx context.Context, q *db.Queries, f db.Firing, u *
 	if err := s.requireAvailable(ctx, q, f.KilnID, day); err != nil {
 		return err
 	}
+	if err := s.checkKilnFree(ctx, q, f.KilnID, day, f.ID); err != nil {
+		return err
+	}
 	st, err := q.GetSettings(ctx)
 	if err != nil {
 		return err

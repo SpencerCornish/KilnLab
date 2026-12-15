@@ -23,8 +23,9 @@ func TestPublicUpcomingAndCalendar(t *testing.T) {
 	}
 	soon := mk(alice, 72*time.Hour, 40)
 	far := mk(alice, 60*24*time.Hour, 10) // beyond the 30-day window
-	cancelled := mk(km, 96*time.Hour, 10)
-	proposal := mk(alice, 100*time.Hour, 20) // never accepted: private (D59)
+	// Live firings on one kiln are 2+ days apart: a firing books its day and the next (D64).
+	cancelled := mk(km, 144*time.Hour, 10)
+	proposal := mk(alice, 216*time.Hour, 20) // never accepted: private (D59)
 	_ = proposal
 	for _, b := range []string{soon, far, cancelled} {
 		km.mustDo("POST", b+"/claim", nil, http.StatusOK)

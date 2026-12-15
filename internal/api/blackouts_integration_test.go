@@ -16,7 +16,7 @@ func TestBlackouts(t *testing.T) {
 	alice := e.login("Alice", false)
 
 	blockedDay := dayOf(e.now.Add(72 * time.Hour))
-	freeDay := dayOf(e.now.Add(96 * time.Hour))
+	freeDay := dayOf(e.now.Add(120 * time.Hour)) // 2 days on: firings on one kiln need a day between them
 
 	// Only admins manage blackouts.
 	body := map[string]any{"kiln_id": 0, "start_date": blockedDay, "end_date": blockedDay, "reason": "elements"}

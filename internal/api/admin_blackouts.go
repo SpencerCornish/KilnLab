@@ -53,6 +53,77 @@ func (s *Server) requireAvailable(ctx context.Context, q *db.Queries, kilnID int
 	return conflict("%s is unavailable", firing.DayLabel(day))
 }
 
+// liveForBooking is firing.LiveForBooking as the text values the queries take.
+func liveForBooking() []string {
+	out := make([]string, len(firing.LiveForBooking))
+	for i, s := range firing.LiveForBooking {
+		out[i] = string(s)
+	}
+	return out
+}
+
+// checkKilnFree rejects a day whose kiln days (the day and the next) overlap
+// another live firing on the kiln (D64). excludeID is the firing being moved,
+// or 0 for a new one. Like blackouts it binds everyone, with no override. The
+// message names the day and the firing's title only, never its proposer.
+//
+// It takes a per-kiln transaction lock first, so call it inside the
+// transaction that books the day.
+func (s *Server) checkKilnFree(ctx context.Context, q *db.Queries, kilnID int64, day time.Time, excludeID int64) error {
+	// int32 is only the lock key: if an id ever wrapped, two kilns would share
+	// a lock, which is slower but still correct.
+	if err := q.LockKilnBooking(ctx, int32(kilnID)); err != nil {
+		return err
+	}
+	rows, err := q.ListBookedDays(ctx, db.ListBookedDaysParams{
+		KilnID: kilnID, ExcludeFiringID: excludeID, Statuses: liveForBooking(),
+	})
+	if err != nil {
+		return err
+	}
+	days := make([]time.Time, len(rows))
+	for i, r := range rows {
+		days[i] = r.ScheduledDate
+	}
+	other, clash := firing.DayConflict(day, days)
+	if !clash {
+		return nil
+	}
+	for _, r := range rows {
+		if r.ScheduledDate.Equal(other) {
+			return conflict("%s is booked: %s needs %s to fire and the next day to cool",
+				firing.DayLabel(day), r.Title, firing.DayLabel(r.ScheduledDate))
+		}
+	}
+	return conflict("%s is booked", firing.DayLabel(day))
+}
+
+// bookedDTO is one live firing's kiln days, for the propose form. It carries
+// no id or title, since proposals are private.
+type bookedDTO struct {
+	KilnID    int64 `json:"kiln_id"`
+	StartDate Day   `json:"start_date"`
+	EndDate   Day   `json:"end_date"`
+}
+
+// upcomingBooked lists the kiln days live firings hold from today onwards
+// (including a cooling day today from a firing yesterday).
+func (s *Server) upcomingBooked(ctx context.Context) ([]bookedDTO, error) {
+	today := firing.DayOf(s.now(), s.studioLocation(ctx, s.queries))
+	rows, err := s.queries.ListUpcomingBookedDays(ctx, db.ListUpcomingBookedDaysParams{
+		Since: today.AddDate(0, 0, -1), Statuses: liveForBooking(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]bookedDTO, 0, len(rows))
+	for _, r := range rows {
+		start, end := firing.BookedDays(r.ScheduledDate)
+		out = append(out, bookedDTO{KilnID: r.KilnID, StartDate: Day(start), EndDate: Day(end)})
+	}
+	return out, nil
+}
+
 func (s *Server) handleListBlackouts(w http.ResponseWriter, r *http.Request) {
 	if !s.requireAdmin(w, r) {
 		return
