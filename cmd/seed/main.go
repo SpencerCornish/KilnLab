@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -78,6 +79,8 @@ type seedFiring struct {
 	requests   []seedRequest
 }
 
+// Live firings on the kiln are at least 2 days apart: a firing books its day
+// and the next (D64). seedOne refuses fixtures that break that.
 var firings = []seedFiring{
 	{
 		proposer: "Alice", profile: "Cone 6 Glaze — standard", in: -4 * time.Hour, share: 60, desc: "Dinner plates",
@@ -85,7 +88,7 @@ var firings = []seedFiring{
 		requests: []seedRequest{{"Carol", 30, "6", true, "Mugs", db.RequestStatusApproved}},
 	},
 	{
-		proposer: "Kim", profile: "Cone 06 Bisque — fast", in: 50 * time.Hour, share: 40, desc: "Greenware from the Tuesday class",
+		proposer: "Kim", profile: "Cone 06 Bisque — fast", in: 48 * time.Hour, share: 40, desc: "Greenware from the Tuesday class",
 		status: firing.Scheduled, owner: "Kim",
 		requests: []seedRequest{
 			{"Alice", 30, "06", false, "6 bowls, 2 plates", db.RequestStatusApproved},
@@ -93,7 +96,7 @@ var firings = []seedFiring{
 		},
 	},
 	{
-		proposer: "Alice", profile: "Cone 6 Glaze — standard", in: 4 * 24 * time.Hour, share: 30, desc: "4 mugs, 2 medium bowls",
+		proposer: "Alice", profile: "Cone 6 Glaze — standard", in: 5 * 24 * time.Hour, share: 30, desc: "4 mugs, 2 medium bowls",
 		status: firing.Scheduled, owner: "Kim",
 		requests: []seedRequest{
 			{"Bob", 25, "6", true, "A planter and 3 cups", db.RequestStatusPending},
@@ -101,7 +104,7 @@ var firings = []seedFiring{
 		},
 	},
 	{
-		proposer: "Bob", profile: "Cone 10 Glaze — slow", in: 6 * 24 * time.Hour, share: 15, desc: "Test tiles",
+		proposer: "Bob", profile: "Cone 10 Glaze — slow", in: 8 * 24 * time.Hour, share: 15, desc: "Test tiles",
 		status: firing.OnHold, owner: "Kim", holdReason: "Not enough cone 10 work yet",
 	},
 	{
@@ -110,7 +113,7 @@ var firings = []seedFiring{
 	},
 	// Private: waiting for a kiln master to accept it (only Sam and Kim see it).
 	{
-		proposer: "Sam", profile: "Cone 6 Glaze — standard", in: 10 * 24 * time.Hour, share: 50, desc: "Dinnerware set",
+		proposer: "Sam", profile: "Cone 6 Glaze — standard", in: 11 * 24 * time.Hour, share: 50, desc: "Dinnerware set",
 		status: firing.Proposed,
 	},
 	// Declined: only Carol (and Kim) see it, with the reason.
@@ -120,7 +123,7 @@ var firings = []seedFiring{
 	},
 	// Full when accepted: booked on /upcoming as "Full", never announced, no requests.
 	{
-		proposer: "Sam", profile: "Cone 06 Bisque — fast", in: 8 * 24 * time.Hour, share: 100, desc: "A whole load of class greenware",
+		proposer: "Sam", profile: "Cone 06 Bisque — fast", in: 14 * 24 * time.Hour, share: 100, desc: "A whole load of class greenware",
 		status: firing.Scheduled, owner: "Kim",
 	},
 }
@@ -252,6 +255,20 @@ func seedOne(ctx context.Context, q *db.Queries, ids map[string]int64, profiles 
 	}
 	// Firings are booked by day: the studio-local day sf.in from now.
 	day := firing.DayOf(time.Now().In(loc).Add(sf.in), loc)
+	if slices.Contains(firing.LiveForBooking, sf.status) {
+		booked, err := q.ListBookedDays(ctx, db.ListBookedDaysParams{KilnID: kilnID, Statuses: liveStatuses()})
+		if err != nil {
+			return err
+		}
+		days := make([]time.Time, len(booked))
+		for i, b := range booked {
+			days[i] = b.ScheduledDate
+		}
+		if other, clash := firing.DayConflict(day, days); clash {
+			return fmt.Errorf("seed firing %q on %s clashes with the firing on %s (kiln days, D64)",
+				sf.desc, firing.DayLabel(day), firing.DayLabel(other))
+		}
+	}
 	created := time.Now().Add(-24 * time.Hour)
 	f, err := q.CreateFiring(ctx, db.CreateFiringParams{
 		KilnID: kilnID, ProposedByUserID: ids[sf.proposer], ProfileID: &profile.ID,
@@ -395,3 +412,12 @@ func formatDuration(min int32) string {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// liveStatuses is firing.LiveForBooking as the text values the queries take.
+func liveStatuses() []string {
+	out := make([]string, len(firing.LiveForBooking))
+	for i, st := range firing.LiveForBooking {
+		out[i] = string(st)
+	}
+	return out
+}
