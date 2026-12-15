@@ -59,13 +59,14 @@ func (q *Queries) ListBookedDays(ctx context.Context, arg ListBookedDaysParams) 
 const listUpcomingBookedDays = `-- name: ListUpcomingBookedDays :many
 SELECT kiln_id, scheduled_date
 FROM firings
-WHERE scheduled_date >= $1
-  AND status::text = ANY ($2::text[])
+WHERE scheduled_date BETWEEN $1 AND $2
+  AND status::text = ANY ($3::text[])
 ORDER BY kiln_id, scheduled_date
 `
 
 type ListUpcomingBookedDaysParams struct {
 	Since    time.Time `json:"since"`
+	Until    time.Time `json:"until"`
 	Statuses []string  `json:"statuses"`
 }
 
@@ -74,10 +75,10 @@ type ListUpcomingBookedDaysRow struct {
 	ScheduledDate time.Time `json:"scheduled_date"`
 }
 
-// Every kiln's booked firing days from `since`, for the propose form. No ids
-// or titles: proposals are private.
+// Every kiln's booked firing days from `since` to `until`, for the propose
+// form. No ids or titles: proposals are private.
 func (q *Queries) ListUpcomingBookedDays(ctx context.Context, arg ListUpcomingBookedDaysParams) ([]ListUpcomingBookedDaysRow, error) {
-	rows, err := q.db.Query(ctx, listUpcomingBookedDays, arg.Since, arg.Statuses)
+	rows, err := q.db.Query(ctx, listUpcomingBookedDays, arg.Since, arg.Until, arg.Statuses)
 	if err != nil {
 		return nil, err
 	}

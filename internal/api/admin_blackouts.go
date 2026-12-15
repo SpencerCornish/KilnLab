@@ -106,12 +106,13 @@ type bookedDTO struct {
 	EndDate   Day   `json:"end_date"`
 }
 
-// upcomingBooked lists the kiln days live firings hold from today onwards
-// (including a cooling day today from a firing yesterday).
-func (s *Server) upcomingBooked(ctx context.Context) ([]bookedDTO, error) {
+// upcomingBooked lists the kiln days live firings hold from today (including a
+// cooling day today from a firing yesterday) to the public page's horizon, so
+// the list stays short. Clashes further out are still refused by checkKilnFree.
+func (s *Server) upcomingBooked(ctx context.Context, daysAhead int32) ([]bookedDTO, error) {
 	today := firing.DayOf(s.now(), s.studioLocation(ctx, s.queries))
 	rows, err := s.queries.ListUpcomingBookedDays(ctx, db.ListUpcomingBookedDaysParams{
-		Since: today.AddDate(0, 0, -1), Statuses: liveForBooking(),
+		Since: today.AddDate(0, 0, -1), Until: today.AddDate(0, 0, int(daysAhead)), Statuses: liveForBooking(),
 	})
 	if err != nil {
 		return nil, err

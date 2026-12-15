@@ -136,4 +136,14 @@ func TestKilnDaysOptionsFromToday(t *testing.T) {
 	if len(booked) != 1 {
 		t.Fatalf("booked = %v", booked)
 	}
+
+	// The list stops at the public page's horizon (30 days by default), but a
+	// clash further out is still refused.
+	far := dayOf(e.now.Add(60 * 24 * time.Hour))
+	km.mustDo("POST", "/api/firings", firingBody("glaze", "6", far, "mugs", 20), http.StatusCreated)
+	booked, _ = alice.mustDo("GET", "/api/options", nil, http.StatusOK)["booked"].([]any)
+	if len(booked) != 1 {
+		t.Fatalf("booked past the horizon = %v", booked)
+	}
+	km.mustDo("POST", "/api/firings", firingBody("glaze", "6", far, "mugs", 20), http.StatusConflict)
 }

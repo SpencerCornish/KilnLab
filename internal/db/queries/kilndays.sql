@@ -12,11 +12,11 @@ WHERE kiln_id = sqlc.arg(kiln_id)
 ORDER BY scheduled_date, id;
 
 -- name: ListUpcomingBookedDays :many
--- Every kiln's booked firing days from `since`, for the propose form. No ids
--- or titles: proposals are private.
+-- Every kiln's booked firing days from `since` to `until`, for the propose
+-- form. No ids or titles: proposals are private.
 SELECT kiln_id, scheduled_date
 FROM firings
-WHERE scheduled_date >= sqlc.arg(since)
+WHERE scheduled_date BETWEEN sqlc.arg(since) AND sqlc.arg(until)
   AND status::text = ANY (sqlc.arg(statuses)::text[])
 ORDER BY kiln_id, scheduled_date;
 

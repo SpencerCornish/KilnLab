@@ -550,7 +550,7 @@ func (s *Server) handleOptions(w http.ResponseWriter, r *http.Request) {
 	for _, b := range blackouts {
 		out.Blackouts = append(out.Blackouts, toBlackoutDTO(b))
 	}
-	if out.Booked, err = s.upcomingBooked(ctx); err != nil {
+	if out.Booked, err = s.upcomingBooked(ctx, st.PublicPageDaysAhead); err != nil {
 		s.fail(w, r, err)
 		return
 	}
