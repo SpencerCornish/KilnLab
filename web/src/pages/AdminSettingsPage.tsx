@@ -157,6 +157,23 @@ function SettingsForm({ data, onSaved }: { data: AdminSettings; onSaved: (d: Adm
         >
           <input type="number" min={0} max={23} className={smallInputClass} value={s.day_reminder_hour} onChange={num('day_reminder_hour')} />
         </Field>
+        <Field
+          label="Auto-complete after (hours)"
+          hint={
+            <span className="kc-caption kc-caption--body block">
+              A firing nobody marks unloaded is marked complete this long after the escalation, without notifying anyone.
+            </span>
+          }
+        >
+          <input
+            type="number"
+            min={1}
+            max={720}
+            className={smallInputClass}
+            value={s.auto_complete_hours}
+            onChange={num('auto_complete_hours')}
+          />
+        </Field>
       </Group>
 
       <Group title="Firing options">

@@ -25,6 +25,7 @@ type settingsDTO struct {
 	EscalationGraceMinutes   int32    `json:"escalation_grace_minutes"`
 	DayReminderHour          int32    `json:"day_reminder_hour"`
 	PublicPageDaysAhead      int32    `json:"public_page_days_ahead"`
+	AutoCompleteHours        int32    `json:"auto_complete_hours"`
 }
 
 // adminSettingsDTO adds read-only context the page shows next to the form.
@@ -50,6 +51,7 @@ func toSettingsDTO(st db.Setting) settingsDTO {
 		MissedStartGraceMinutes: st.MissedStartGraceMinutes, MissedUnloadGraceMinutes: st.MissedUnloadGraceMinutes,
 		EscalationGraceMinutes: st.EscalationGraceMinutes,
 		DayReminderHour:        st.DayReminderHour, PublicPageDaysAhead: st.PublicPageDaysAhead,
+		AutoCompleteHours: st.AutoCompleteHours,
 	}
 }
 
@@ -101,6 +103,7 @@ func (in settingsDTO) validate() (db.UpdateSettingsParams, error) {
 		intIn("Escalation grace", in.EscalationGraceMinutes, 0, 24*60),
 		intIn("Day reminder hour", in.DayReminderHour, 0, 23),
 		intIn("Public page days ahead", in.PublicPageDaysAhead, 1, 365),
+		intIn("Auto-complete after", in.AutoCompleteHours, 1, 720),
 	} {
 		if err != nil {
 			return p, err // the first problem is enough for a form
@@ -124,6 +127,7 @@ func (in settingsDTO) validate() (db.UpdateSettingsParams, error) {
 		DiscordChannelID: discord, SlackChannelID: slack, MissedStartGraceMinutes: in.MissedStartGraceMinutes,
 		MissedUnloadGraceMinutes: in.MissedUnloadGraceMinutes, EscalationGraceMinutes: in.EscalationGraceMinutes,
 		DayReminderHour: in.DayReminderHour, PublicPageDaysAhead: in.PublicPageDaysAhead,
+		AutoCompleteHours: in.AutoCompleteHours,
 	}, nil
 }
 

@@ -103,18 +103,20 @@ func TestAdminSettings(t *testing.T) {
 	km.mustDo("GET", "/api/admin/settings", nil, http.StatusForbidden)
 	got := admin.mustDo("GET", "/api/admin/settings", nil, http.StatusOK)
 	st := got["settings"].(map[string]any)
-	if st["timezone"] != "America/Denver" || len(got["kilns"].([]any)) != 1 || st["day_reminder_hour"] != 8.0 {
+	if st["timezone"] != "America/Denver" || len(got["kilns"].([]any)) != 1 || st["day_reminder_hour"] != 8.0 ||
+		st["auto_complete_hours"] != 24.0 {
 		t.Fatalf("settings = %v", got)
 	}
 
 	st["min_notice_hours"] = 24
 	st["day_reminder_hour"] = 6
 	st["escalation_grace_minutes"] = 90
+	st["auto_complete_hours"] = 48
 	st["cones"] = []string{" 6 ", "10", ""}
 	got = admin.mustDo("PUT", "/api/admin/settings", st, http.StatusOK)
 	st = got["settings"].(map[string]any)
 	if st["min_notice_hours"] != 24.0 || st["day_reminder_hour"] != 6.0 ||
-		st["escalation_grace_minutes"] != 90.0 || len(st["cones"].([]any)) != 2 {
+		st["escalation_grace_minutes"] != 90.0 || st["auto_complete_hours"] != 48.0 || len(st["cones"].([]any)) != 2 {
 		t.Fatalf("after update = %v", st)
 	}
 	opts := km.mustDo("GET", "/api/options", nil, http.StatusOK)
@@ -130,6 +132,9 @@ func TestAdminSettings(t *testing.T) {
 		"reminder hour": func(m map[string]any) { m["day_reminder_hour"] = 24 },
 		"escalation":    func(m map[string]any) { m["escalation_grace_minutes"] = -1 },
 		"days":          func(m map[string]any) { m["public_page_days_ahead"] = 0 },
+		"auto 0":        func(m map[string]any) { m["auto_complete_hours"] = 0 },
+		"auto 721":      func(m map[string]any) { m["auto_complete_hours"] = 721 },
+		"auto missing":  func(m map[string]any) { delete(m, "auto_complete_hours") },
 	} {
 		m := map[string]any{}
 		for k, v := range st {
