@@ -161,7 +161,7 @@ function SettingsForm({ data, onSaved }: { data: AdminSettings; onSaved: (d: Adm
           label="Auto-complete after (hours)"
           hint={
             <span className="kc-caption kc-caption--body block">
-              A firing nobody marks unloaded is marked complete this long after the escalation, without notifying anyone.
+              A firing nobody marks unloaded is marked complete this long after its escalation is due (ready to unload + “Missed unload after” + “Escalate again after”), without notifying anyone.
             </span>
           }
         >

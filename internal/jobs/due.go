@@ -39,7 +39,7 @@ type Rules struct {
 	MissedStartGrace  time.Duration
 	MissedUnloadGrace time.Duration
 	EscalationGrace   time.Duration
-	AutoCompleteAfter time.Duration // after the missed-unload escalation window (D67)
+	AutoCompleteAfter time.Duration // after the escalation is due: unloadable + both graces (D67)
 }
 
 // Result says what is due for a firing right now.

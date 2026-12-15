@@ -99,14 +99,12 @@ WHERE (status IN ('proposed', 'on_hold', 'scheduled') AND requests_close_handled
        AND scheduled_date <= $2)
    OR (status = 'scheduled' AND missed_start_reminder_sent_at IS NOT NULL
        AND missed_start_escalated_at IS NULL AND scheduled_date <= $2)
-   OR (status IN ('firing', 'cooling') AND missed_unload_reminder_sent_at IS NULL
-       AND unloadable_at IS NOT NULL AND unloadable_at <= $1)
-   OR (status IN ('firing', 'cooling') AND missed_unload_reminder_sent_at IS NOT NULL
-       AND missed_unload_escalated_at IS NULL AND unloadable_at IS NOT NULL AND unloadable_at <= $1)
    OR (status IN ('proposed', 'on_hold', 'scheduled') AND day_reminder_sent_at IS NULL
        AND scheduled_date <= $2)
    OR (status = 'firing' AND firing_ends_at IS NOT NULL AND firing_ends_at <= $1)
    OR (status = 'proposed' AND scheduled_date <= $2)
+   -- Past the ready time: the cooled notice, missed-unload reminder/escalation
+   -- and auto-complete all start here.
    OR (status IN ('firing', 'cooling') AND unloadable_at IS NOT NULL AND unloadable_at <= $1)
 ORDER BY id
 `
