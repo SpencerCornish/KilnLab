@@ -16,6 +16,7 @@ SET timezone = sqlc.arg(timezone),
     escalation_grace_minutes = sqlc.arg(escalation_grace_minutes),
     day_reminder_hour = sqlc.arg(day_reminder_hour),
     public_page_days_ahead = sqlc.arg(public_page_days_ahead),
+    auto_complete_hours = sqlc.arg(auto_complete_hours),
     updated_at = now()
 WHERE id = 1
 RETURNING *;

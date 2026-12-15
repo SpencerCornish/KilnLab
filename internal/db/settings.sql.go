@@ -171,7 +171,7 @@ func (q *Queries) GetProfile(ctx context.Context, id int64) (FiringProfile, erro
 }
 
 const getSettings = `-- name: GetSettings :one
-SELECT id, timezone, min_notice_hours, request_cutoff_hours, underfilled_threshold_pct, firing_types, cones, discord_channel_id, slack_channel_id, missed_start_grace_minutes, missed_unload_grace_minutes, escalation_grace_minutes, day_reminder_hour, public_page_days_ahead, updated_at FROM settings WHERE id = 1
+SELECT id, timezone, min_notice_hours, request_cutoff_hours, underfilled_threshold_pct, firing_types, cones, discord_channel_id, slack_channel_id, missed_start_grace_minutes, missed_unload_grace_minutes, escalation_grace_minutes, day_reminder_hour, public_page_days_ahead, auto_complete_hours, updated_at FROM settings WHERE id = 1
 `
 
 func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
@@ -192,6 +192,7 @@ func (q *Queries) GetSettings(ctx context.Context) (Setting, error) {
 		&i.EscalationGraceMinutes,
 		&i.DayReminderHour,
 		&i.PublicPageDaysAhead,
+		&i.AutoCompleteHours,
 		&i.UpdatedAt,
 	)
 	return i, err
@@ -428,9 +429,10 @@ SET timezone = $1,
     escalation_grace_minutes = $11,
     day_reminder_hour = $12,
     public_page_days_ahead = $13,
+    auto_complete_hours = $14,
     updated_at = now()
 WHERE id = 1
-RETURNING id, timezone, min_notice_hours, request_cutoff_hours, underfilled_threshold_pct, firing_types, cones, discord_channel_id, slack_channel_id, missed_start_grace_minutes, missed_unload_grace_minutes, escalation_grace_minutes, day_reminder_hour, public_page_days_ahead, updated_at
+RETURNING id, timezone, min_notice_hours, request_cutoff_hours, underfilled_threshold_pct, firing_types, cones, discord_channel_id, slack_channel_id, missed_start_grace_minutes, missed_unload_grace_minutes, escalation_grace_minutes, day_reminder_hour, public_page_days_ahead, auto_complete_hours, updated_at
 `
 
 type UpdateSettingsParams struct {
@@ -447,6 +449,7 @@ type UpdateSettingsParams struct {
 	EscalationGraceMinutes   int32    `json:"escalation_grace_minutes"`
 	DayReminderHour          int32    `json:"day_reminder_hour"`
 	PublicPageDaysAhead      int32    `json:"public_page_days_ahead"`
+	AutoCompleteHours        int32    `json:"auto_complete_hours"`
 }
 
 func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) (Setting, error) {
@@ -464,6 +467,7 @@ func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) 
 		arg.EscalationGraceMinutes,
 		arg.DayReminderHour,
 		arg.PublicPageDaysAhead,
+		arg.AutoCompleteHours,
 	)
 	var i Setting
 	err := row.Scan(
@@ -481,6 +485,7 @@ func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) 
 		&i.EscalationGraceMinutes,
 		&i.DayReminderHour,
 		&i.PublicPageDaysAhead,
+		&i.AutoCompleteHours,
 		&i.UpdatedAt,
 	)
 	return i, err

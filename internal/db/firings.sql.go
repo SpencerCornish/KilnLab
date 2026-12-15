@@ -21,7 +21,7 @@ SET status = $1,
     unloaded_at = COALESCE($6, unloaded_at),
     updated_at = now()
 WHERE id = $7
-RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, created_at, updated_at
+RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, unload_ready_sent_at, auto_completed_at, created_at, updated_at
 `
 
 type AdvanceFiringParams struct {
@@ -85,6 +85,8 @@ func (q *Queries) AdvanceFiring(ctx context.Context, arg AdvanceFiringParams) (F
 		&i.MissedUnloadReminderSentAt,
 		&i.MissedUnloadEscalatedAt,
 		&i.DayReminderSentAt,
+		&i.UnloadReadySentAt,
+		&i.AutoCompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -124,7 +126,7 @@ SET managed_by_user_id = $1,
     announce = CASE WHEN status = 'proposed' THEN $2::bool ELSE announce END,
     updated_at = now()
 WHERE id = $3 AND managed_by_user_id IS NULL
-RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, created_at, updated_at
+RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, unload_ready_sent_at, auto_completed_at, created_at, updated_at
 `
 
 type ClaimFiringParams struct {
@@ -178,6 +180,8 @@ func (q *Queries) ClaimFiring(ctx context.Context, arg ClaimFiringParams) (Firin
 		&i.MissedUnloadReminderSentAt,
 		&i.MissedUnloadEscalatedAt,
 		&i.DayReminderSentAt,
+		&i.UnloadReadySentAt,
+		&i.AutoCompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -208,7 +212,7 @@ SET started_at = $1,
     unloaded_at = $5,
     updated_at = now()
 WHERE id = $6
-RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, created_at, updated_at
+RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, unload_ready_sent_at, auto_completed_at, created_at, updated_at
 `
 
 type CorrectTimestampsParams struct {
@@ -269,6 +273,8 @@ func (q *Queries) CorrectTimestamps(ctx context.Context, arg CorrectTimestampsPa
 		&i.MissedUnloadReminderSentAt,
 		&i.MissedUnloadEscalatedAt,
 		&i.DayReminderSentAt,
+		&i.UnloadReadySentAt,
+		&i.AutoCompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -295,7 +301,7 @@ INSERT INTO firings (
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15
 )
-RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, created_at, updated_at
+RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, unload_ready_sent_at, auto_completed_at, created_at, updated_at
 `
 
 type CreateFiringParams struct {
@@ -374,6 +380,8 @@ func (q *Queries) CreateFiring(ctx context.Context, arg CreateFiringParams) (Fir
 		&i.MissedUnloadReminderSentAt,
 		&i.MissedUnloadEscalatedAt,
 		&i.DayReminderSentAt,
+		&i.UnloadReadySentAt,
+		&i.AutoCompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -482,7 +490,7 @@ SET status = 'declined',
     decline_reason = $1,
     updated_at = now()
 WHERE id = $2 AND status = 'proposed'
-RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, created_at, updated_at
+RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, unload_ready_sent_at, auto_completed_at, created_at, updated_at
 `
 
 type DeclineFiringParams struct {
@@ -533,6 +541,8 @@ func (q *Queries) DeclineFiring(ctx context.Context, arg DeclineFiringParams) (F
 		&i.MissedUnloadReminderSentAt,
 		&i.MissedUnloadEscalatedAt,
 		&i.DayReminderSentAt,
+		&i.UnloadReadySentAt,
+		&i.AutoCompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -540,7 +550,7 @@ func (q *Queries) DeclineFiring(ctx context.Context, arg DeclineFiringParams) (F
 }
 
 const getFiring = `-- name: GetFiring :one
-SELECT id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, created_at, updated_at FROM firings WHERE id = $1
+SELECT id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, unload_ready_sent_at, auto_completed_at, created_at, updated_at FROM firings WHERE id = $1
 `
 
 func (q *Queries) GetFiring(ctx context.Context, id int64) (Firing, error) {
@@ -584,6 +594,8 @@ func (q *Queries) GetFiring(ctx context.Context, id int64) (Firing, error) {
 		&i.MissedUnloadReminderSentAt,
 		&i.MissedUnloadEscalatedAt,
 		&i.DayReminderSentAt,
+		&i.UnloadReadySentAt,
+		&i.AutoCompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -591,7 +603,7 @@ func (q *Queries) GetFiring(ctx context.Context, id int64) (Firing, error) {
 }
 
 const getFiringForUpdate = `-- name: GetFiringForUpdate :one
-SELECT id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, created_at, updated_at FROM firings WHERE id = $1 FOR UPDATE
+SELECT id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, unload_ready_sent_at, auto_completed_at, created_at, updated_at FROM firings WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) GetFiringForUpdate(ctx context.Context, id int64) (Firing, error) {
@@ -635,6 +647,8 @@ func (q *Queries) GetFiringForUpdate(ctx context.Context, id int64) (Firing, err
 		&i.MissedUnloadReminderSentAt,
 		&i.MissedUnloadEscalatedAt,
 		&i.DayReminderSentAt,
+		&i.UnloadReadySentAt,
+		&i.AutoCompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -820,7 +834,7 @@ func (q *Queries) ListFiringParticipants(ctx context.Context, firingIds []int64)
 }
 
 const listFiringSummaries = `-- name: ListFiringSummaries :many
-SELECT f.id, f.kiln_id, f.proposed_by_user_id, f.managed_by_user_id, f.assigned_at, f.profile_id, f.firing_type, f.cone, f.title, f.notes, f.scheduled_date, f.status, f.announce, f.hold_reason, f.cancel_reason, f.decline_reason, f.proposer_description, f.proposer_share_pct, f.proposer_cone, f.proposer_clay_body, f.fullness_override_pct, f.requests_close_at, f.requests_closed_manually, f.firing_minutes, f.cooldown_minutes, f.started_at, f.firing_ends_at, f.unloadable_at, f.cooling_at, f.unloaded_at, f.underfilled_alert_sent_at, f.requests_close_handled_at, f.missed_start_reminder_sent_at, f.missed_start_escalated_at, f.missed_unload_reminder_sent_at, f.missed_unload_escalated_at, f.day_reminder_sent_at, f.created_at, f.updated_at,
+SELECT f.id, f.kiln_id, f.proposed_by_user_id, f.managed_by_user_id, f.assigned_at, f.profile_id, f.firing_type, f.cone, f.title, f.notes, f.scheduled_date, f.status, f.announce, f.hold_reason, f.cancel_reason, f.decline_reason, f.proposer_description, f.proposer_share_pct, f.proposer_cone, f.proposer_clay_body, f.fullness_override_pct, f.requests_close_at, f.requests_closed_manually, f.firing_minutes, f.cooldown_minutes, f.started_at, f.firing_ends_at, f.unloadable_at, f.cooling_at, f.unloaded_at, f.underfilled_alert_sent_at, f.requests_close_handled_at, f.missed_start_reminder_sent_at, f.missed_start_escalated_at, f.missed_unload_reminder_sent_at, f.missed_unload_escalated_at, f.day_reminder_sent_at, f.unload_ready_sent_at, f.auto_completed_at, f.created_at, f.updated_at,
        u.display_name AS proposer_name,
        COALESCE(o.display_name, '')::text AS owner_name,
        COALESCE((SELECT sum(r.estimated_share_pct) FROM firing_requests r
@@ -908,6 +922,8 @@ func (q *Queries) ListFiringSummaries(ctx context.Context, arg ListFiringSummari
 			&i.Firing.MissedUnloadReminderSentAt,
 			&i.Firing.MissedUnloadEscalatedAt,
 			&i.Firing.DayReminderSentAt,
+			&i.Firing.UnloadReadySentAt,
+			&i.Firing.AutoCompletedAt,
 			&i.Firing.CreatedAt,
 			&i.Firing.UpdatedAt,
 			&i.ProposerName,
@@ -928,7 +944,7 @@ func (q *Queries) ListFiringSummaries(ctx context.Context, arg ListFiringSummari
 }
 
 const listKilnCandidates = `-- name: ListKilnCandidates :many
-SELECT f.id, f.kiln_id, f.proposed_by_user_id, f.managed_by_user_id, f.assigned_at, f.profile_id, f.firing_type, f.cone, f.title, f.notes, f.scheduled_date, f.status, f.announce, f.hold_reason, f.cancel_reason, f.decline_reason, f.proposer_description, f.proposer_share_pct, f.proposer_cone, f.proposer_clay_body, f.fullness_override_pct, f.requests_close_at, f.requests_closed_manually, f.firing_minutes, f.cooldown_minutes, f.started_at, f.firing_ends_at, f.unloadable_at, f.cooling_at, f.unloaded_at, f.underfilled_alert_sent_at, f.requests_close_handled_at, f.missed_start_reminder_sent_at, f.missed_start_escalated_at, f.missed_unload_reminder_sent_at, f.missed_unload_escalated_at, f.day_reminder_sent_at, f.created_at, f.updated_at, u.display_name AS proposer_name,
+SELECT f.id, f.kiln_id, f.proposed_by_user_id, f.managed_by_user_id, f.assigned_at, f.profile_id, f.firing_type, f.cone, f.title, f.notes, f.scheduled_date, f.status, f.announce, f.hold_reason, f.cancel_reason, f.decline_reason, f.proposer_description, f.proposer_share_pct, f.proposer_cone, f.proposer_clay_body, f.fullness_override_pct, f.requests_close_at, f.requests_closed_manually, f.firing_minutes, f.cooldown_minutes, f.started_at, f.firing_ends_at, f.unloadable_at, f.cooling_at, f.unloaded_at, f.underfilled_alert_sent_at, f.requests_close_handled_at, f.missed_start_reminder_sent_at, f.missed_start_escalated_at, f.missed_unload_reminder_sent_at, f.missed_unload_escalated_at, f.day_reminder_sent_at, f.unload_ready_sent_at, f.auto_completed_at, f.created_at, f.updated_at, u.display_name AS proposer_name,
        COALESCE(o.display_name, '')::text AS owner_name
 FROM firings f
 JOIN users u ON u.id = f.proposed_by_user_id
@@ -1001,6 +1017,8 @@ func (q *Queries) ListKilnCandidates(ctx context.Context, arg ListKilnCandidates
 			&i.Firing.MissedUnloadReminderSentAt,
 			&i.Firing.MissedUnloadEscalatedAt,
 			&i.Firing.DayReminderSentAt,
+			&i.Firing.UnloadReadySentAt,
+			&i.Firing.AutoCompletedAt,
 			&i.Firing.CreatedAt,
 			&i.Firing.UpdatedAt,
 			&i.ProposerName,
@@ -1076,7 +1094,7 @@ SET managed_by_user_id = $1,
     assigned_at = now(),
     updated_at = now()
 WHERE id = $2
-RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, created_at, updated_at
+RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, unload_ready_sent_at, auto_completed_at, created_at, updated_at
 `
 
 type ReassignFiringParams struct {
@@ -1126,6 +1144,8 @@ func (q *Queries) ReassignFiring(ctx context.Context, arg ReassignFiringParams) 
 		&i.MissedUnloadReminderSentAt,
 		&i.MissedUnloadEscalatedAt,
 		&i.DayReminderSentAt,
+		&i.UnloadReadySentAt,
+		&i.AutoCompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -1143,7 +1163,7 @@ SET scheduled_date = $1,
     day_reminder_sent_at = NULL,
     updated_at = now()
 WHERE id = $3
-RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, created_at, updated_at
+RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, unload_ready_sent_at, auto_completed_at, created_at, updated_at
 `
 
 type RescheduleFiringParams struct {
@@ -1194,6 +1214,8 @@ func (q *Queries) RescheduleFiring(ctx context.Context, arg RescheduleFiringPara
 		&i.MissedUnloadReminderSentAt,
 		&i.MissedUnloadEscalatedAt,
 		&i.DayReminderSentAt,
+		&i.UnloadReadySentAt,
+		&i.AutoCompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -1210,7 +1232,7 @@ SET profile_id = $1,
     cooldown_minutes = $6,
     updated_at = now()
 WHERE id = $7
-RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, created_at, updated_at
+RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, unload_ready_sent_at, auto_completed_at, created_at, updated_at
 `
 
 type SetFiringProfileParams struct {
@@ -1274,6 +1296,8 @@ func (q *Queries) SetFiringProfile(ctx context.Context, arg SetFiringProfilePara
 		&i.MissedUnloadReminderSentAt,
 		&i.MissedUnloadEscalatedAt,
 		&i.DayReminderSentAt,
+		&i.UnloadReadySentAt,
+		&i.AutoCompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -1287,7 +1311,7 @@ SET status = $1,
     cancel_reason = $3,
     updated_at = now()
 WHERE id = $4
-RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, created_at, updated_at
+RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, unload_ready_sent_at, auto_completed_at, created_at, updated_at
 `
 
 type SetFiringStatusParams struct {
@@ -1343,6 +1367,8 @@ func (q *Queries) SetFiringStatus(ctx context.Context, arg SetFiringStatusParams
 		&i.MissedUnloadReminderSentAt,
 		&i.MissedUnloadEscalatedAt,
 		&i.DayReminderSentAt,
+		&i.UnloadReadySentAt,
+		&i.AutoCompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -1352,7 +1378,7 @@ func (q *Queries) SetFiringStatus(ctx context.Context, arg SetFiringStatusParams
 const setFullnessOverride = `-- name: SetFullnessOverride :one
 UPDATE firings SET fullness_override_pct = $1, updated_at = now()
 WHERE id = $2
-RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, created_at, updated_at
+RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, unload_ready_sent_at, auto_completed_at, created_at, updated_at
 `
 
 type SetFullnessOverrideParams struct {
@@ -1401,6 +1427,8 @@ func (q *Queries) SetFullnessOverride(ctx context.Context, arg SetFullnessOverri
 		&i.MissedUnloadReminderSentAt,
 		&i.MissedUnloadEscalatedAt,
 		&i.DayReminderSentAt,
+		&i.UnloadReadySentAt,
+		&i.AutoCompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -1415,7 +1443,7 @@ SET requests_closed_manually = $1,
     underfilled_alert_sent_at = NULL,
     updated_at = now()
 WHERE id = $3
-RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, created_at, updated_at
+RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, unload_ready_sent_at, auto_completed_at, created_at, updated_at
 `
 
 type SetRequestsWindowParams struct {
@@ -1466,6 +1494,8 @@ func (q *Queries) SetRequestsWindow(ctx context.Context, arg SetRequestsWindowPa
 		&i.MissedUnloadReminderSentAt,
 		&i.MissedUnloadEscalatedAt,
 		&i.DayReminderSentAt,
+		&i.UnloadReadySentAt,
+		&i.AutoCompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -1478,7 +1508,7 @@ SET managed_by_user_id = NULL,
     assigned_at = NULL,
     updated_at = now()
 WHERE id = $1
-RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, created_at, updated_at
+RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, unload_ready_sent_at, auto_completed_at, created_at, updated_at
 `
 
 // Drops responsibility. The status is unchanged (D63): an accepted firing stays
@@ -1524,6 +1554,8 @@ func (q *Queries) UnclaimFiring(ctx context.Context, id int64) (Firing, error) {
 		&i.MissedUnloadReminderSentAt,
 		&i.MissedUnloadEscalatedAt,
 		&i.DayReminderSentAt,
+		&i.UnloadReadySentAt,
+		&i.AutoCompletedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
