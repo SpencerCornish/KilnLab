@@ -26,6 +26,8 @@ _2026-11-16 `/upcoming` calendar: a read-only month grid shows upcoming firings 
 
 _2026-12-14 workflow diagrams: [WORKFLOWS.md](WORKFLOWS.md) maps the current build in Mermaid (page map, firing/ownership/request state machines, member/proposer/KM journeys, the kiln QR, notifications, jobs, permissions), traced from the code. It ends with 15 friction points to start the workflow-cleanup pass._
 
+_2026-12-14 M5 workflow rework: built in four PRs (#8 approval gate, #7 kiln days, #6 end of firing, then M5c waiting firings), planned in [plans/M5.md](plans/M5.md) and run as parallel subagents in separate worktrees. Owner follow-ups are D68–D73. WORKFLOWS.md and USER_STORIES.md now describe the post-M5 build, and the friction list there is re-checked (4 fixed or improved, 11 still open, 3 new by design). Open question 16: should KMs see declined firings in their list?_
+
 
 ---
 

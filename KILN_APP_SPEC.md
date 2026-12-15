@@ -4,7 +4,11 @@
 > the proposer, explicit firing ownership (“Take this firing”) instead of confirm,
 > automatic cooling, and a single `completed` unload step. Loading/loaded are gone.
 > See [docs/DECISIONS.md](docs/DECISIONS.md) D52–D57 and
-> [docs/USER_STORIES.md](docs/USER_STORIES.md) for the current behaviour. This spec
+> [docs/USER_STORIES.md](docs/USER_STORIES.md) for the current behaviour.
+> **M5 (2026-12-14)** went further: proposals are private until a kiln master accepts
+> them, firings book their day and the next on their kiln, held firings are revived by a
+> matching proposal, and firings notify when cooled and auto-complete (D59–D73,
+> [docs/WORKFLOWS.md](docs/WORKFLOWS.md)). This spec
 > remains the original product brief.
 >
 > Handoff document for a coding agent. Read this whole file before writing code.
