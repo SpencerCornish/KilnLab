@@ -158,11 +158,11 @@ That needs `make db-reset`. Ask the owner before resetting the deployed instance
 
 | Phase | Item | Status | Decision |
 |---|---|:-:|---|
-| M5a | Proposals are private until taken; DM every KM on proposal; no requests, public listing or channel post while `proposed` | ⬜ | D59 |
-| M5a | Take = accept + announce; skip the channel post if 100% full; full firings show as booked with no Request space | ⬜ | D59, D61 |
-| M5a | Decline a proposal with a required comment → `declined`, DM the proposer | ⬜ | D60 |
-| M5a | Auto-decline unclaimed proposals at the end of their day; DM the proposer | ⬜ | D62 |
-| M5a | Drop after acceptance keeps it scheduled + announced, without an owner | ⬜ | D63 (confirm) |
+| M5a | Proposals are private until taken; DM every KM on proposal; no requests, public listing or channel post while `proposed` | ✅ | D59 |
+| M5a | Take = accept + announce; skip the channel post if 100% full; full firings show as booked with no Request space | ✅ | D59, D61 |
+| M5a | Decline a proposal with a required comment → `declined`, DM the proposer | ✅ | D60 |
+| M5a | Auto-decline unclaimed proposals at the end of their day; DM the proposer | ✅ | D62 |
+| M5a | Drop after acceptance keeps it scheduled + announced, without an owner | ✅ | D63 (confirm) |
 | M5b | Day + next-day booking per kiln on propose / reschedule / release / join; show it in the propose form and on the calendar | ⬜ | D64 |
 | M5c | Auto-join a matching `on_hold` firing (kiln + type + cone): move it to the new date, re-arm, scheduled, proposer → approved request, notify | ⬜ | D65 |
 | M5d | Cooled notice: thread reply + owner DM at `unloadable_at` | ⬜ | D66 |

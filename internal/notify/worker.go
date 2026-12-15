@@ -204,6 +204,17 @@ func (w *Worker) upsert(ctx context.Context, q *db.Queries, platform db.AuthProv
 	} else if err != nil {
 		return err
 	}
+	msg, err := q.GetNotificationMessage(ctx, db.GetNotificationMessageParams{FiringID: f.ID, Platform: platform})
+	exists := err == nil
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return err
+	}
+	if !ShouldPost(f.Status, f.Announce, exists) {
+		// Private or full at acceptance: nothing goes to the channel, and the
+		// row is marked sent.
+		w.log.Debug("channel card skipped", "platform", platform, "firing", f.ID, "status", f.Status)
+		return nil
+	}
 	st, err := q.GetSettings(ctx)
 	if err != nil {
 		return err
@@ -222,11 +233,6 @@ func (w *Worker) upsert(ctx context.Context, q *db.Queries, platform db.AuthProv
 		return permanent("no %s channel configured", platform)
 	}
 
-	msg, err := q.GetNotificationMessage(ctx, db.GetNotificationMessageParams{FiringID: f.ID, Platform: platform})
-	exists := err == nil
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		return err
-	}
 	save := func() error {
 		return q.UpsertNotificationMessage(ctx, db.UpsertNotificationMessageParams{
 			FiringID: f.ID, Platform: platform, ChannelID: msg.ChannelID, MessageID: msg.MessageID,

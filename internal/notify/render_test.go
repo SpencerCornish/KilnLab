@@ -15,7 +15,7 @@ func sampleFiring() db.Firing {
 	start := time.Date(2026, 11, 12, 16, 0, 0, 0, time.UTC) // Thu 9:00am Denver
 	return db.Firing{
 		ID: 7, Title: "Cone 6 Glaze", FiringType: "glaze", Cone: "6",
-		ScheduledDate: time.Date(2026, 11, 12, 0, 0, 0, 0, time.UTC), Status: firing.Proposed,
+		ScheduledDate: time.Date(2026, 11, 12, 0, 0, 0, 0, time.UTC), Status: firing.Scheduled, Announce: true,
 		ProposerSharePct: 30, FiringMinutes: 480, CooldownMinutes: 720,
 		RequestsCloseAt: start.Add(-12 * time.Hour),
 	}
@@ -26,11 +26,11 @@ func render(f db.Firing, approved int, full firing.Fullness, now time.Time) Card
 		Fullness: full, Now: now, Loc: denver, BaseURL: "https://kiln.example"})
 }
 
-func TestRenderProposed(t *testing.T) {
+func TestRenderScheduled(t *testing.T) {
 	f := sampleFiring()
 	c := render(f, 2, firing.Fullness{Display: 75, RoomLeft: 25}, f.RequestsCloseAt.Add(12*time.Hour).Add(-48*time.Hour))
 	want := []string{
-		"Status: Proposed · ~75% full · room for ~25%",
+		"Status: Scheduled · ~75% full · room for ~25%",
 		"Proposed by Cody · 3 participants",
 		"Run by Kim",
 		"Requests close Wed Nov 11, 9:00pm",

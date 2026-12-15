@@ -34,8 +34,8 @@ func TestLifecycleAndKilnFlow(t *testing.T) {
 		return c.mustDo("POST", base+"/status", body, want)
 	}
 
-	// An unclaimed proposed firing is visible at the kiln so a KM can take it.
-	if n := len(km.mustDo("GET", "/api/kiln", nil, http.StatusOK)["firings"].([]any)); n != 1 {
+	// A proposal isn't relevant at the kiln: a KM accepts it from the firing page.
+	if n := len(km.mustDo("GET", "/api/kiln", nil, http.StatusOK)["firings"].([]any)); n != 0 {
 		t.Fatalf("kiln view before claim: %d firings", n)
 	}
 	status(km, map[string]any{"to": "firing"}, http.StatusConflict) // claim first

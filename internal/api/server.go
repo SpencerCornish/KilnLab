@@ -139,6 +139,7 @@ func (s *Server) Handler() http.Handler {
 				r.Post("/release", s.handleRelease)
 				r.Post("/reschedule", s.handleReschedule)
 				r.Post("/cancel", s.handleCancel)
+				r.Post("/decline", s.handleDecline)
 				r.Put("/fullness-override", s.handleFullnessOverride)
 				r.Put("/requests-window", s.handleRequestsWindow)
 

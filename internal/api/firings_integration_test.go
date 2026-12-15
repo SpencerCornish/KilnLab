@@ -150,10 +150,28 @@ func TestFiringsAndRequestsFlow(t *testing.T) {
 	if jget(d, "firing", "status") != "proposed" || jget(d, "firing", "fullness", "display_pct") != 30.0 {
 		t.Fatalf("created firing = %v", d["firing"])
 	}
-	if jget(d, "can", "request") != false || jget(d, "can", "claim") != false {
+	if jget(d, "can", "request") != false || jget(d, "can", "claim") != false || jget(d, "can", "decline") != false {
 		t.Fatalf("proposer perms = %v", d["can"])
 	}
 	alice.mustDo("POST", base+"/requests", map[string]any{"description": "x", "share_pct": 5, "cone": "6"}, http.StatusConflict)
+
+	// The proposal is private until a kiln master accepts it (D59).
+	bob.mustDo("GET", base, nil, http.StatusNotFound)
+	bob.mustDo("POST", base+"/requests", map[string]any{"description": "x", "share_pct": 5, "cone": "6"}, http.StatusNotFound)
+	d = km.mustDo("GET", base, nil, http.StatusOK)
+	if jget(d, "firing", "requests_open") != false || jget(d, "can", "claim") != true || jget(d, "can", "decline") != true {
+		t.Fatalf("KM view of a proposal = %v / %v", d["firing"], d["can"])
+	}
+
+	// Taking it accepts it: scheduled, owned, announced, open for requests.
+	alice.mustDo("POST", base+"/claim", nil, http.StatusForbidden)
+	d = km.mustDo("POST", base+"/claim", nil, http.StatusOK)
+	if jget(d, "firing", "status") != "scheduled" || jget(d, "firing", "managed_by", "name") != "Kim" ||
+		jget(d, "firing", "announce") != true || jget(d, "firing", "requests_open") != true {
+		t.Fatalf("claimed = %v", d["firing"])
+	}
+	km.mustDo("POST", base+"/claim", nil, http.StatusConflict)
+	km.mustDo("POST", base+"/decline", map[string]any{"reason": "too late"}, http.StatusConflict)
 
 	// Bob requests with the wrong cone: allowed, with a warning.
 	d = bob.mustDo("POST", base+"/requests", map[string]any{
@@ -202,13 +220,7 @@ func TestFiringsAndRequestsFlow(t *testing.T) {
 	}
 	km.mustDo("PUT", base+"/fullness-override", map[string]any{"override_pct": nil}, http.StatusOK)
 
-	// Take the firing, hold it, release back to scheduled.
-	alice.mustDo("POST", base+"/claim", nil, http.StatusForbidden)
-	d = km.mustDo("POST", base+"/claim", nil, http.StatusOK)
-	if jget(d, "firing", "status") != "scheduled" || jget(d, "firing", "managed_by", "name") != "Kim" {
-		t.Fatalf("claimed = %v", d["firing"])
-	}
-	km.mustDo("POST", base+"/claim", nil, http.StatusConflict)
+	// Hold it, release back to scheduled.
 	km.mustDo("POST", base+"/hold", map[string]any{"reason": ""}, http.StatusBadRequest)
 	d = km.mustDo("POST", base+"/hold", map[string]any{"reason": "not enough work"}, http.StatusOK)
 	if jget(d, "firing", "hold_reason") != "not enough work" || jget(d, "can", "release") != true {
@@ -296,7 +308,8 @@ func TestFiringsAndRequestsFlow(t *testing.T) {
 			t.Fatalf("participants not biggest-share-first: %v", people)
 		}
 	}
-	if len(list) != 2 || mine != 1 {
+	// Kim's short-notice firing is still a proposal, so Bob can't see it.
+	if len(list) != 1 || mine != 1 {
 		t.Fatalf("bob's list: %d firings, %d mine", len(list), mine)
 	}
 }
@@ -374,14 +387,27 @@ func TestProfilesOwnershipAndTargetedNotifications(t *testing.T) {
 		t.Fatalf("request DMs = %v, want only the owner", got)
 	}
 
-	// Dropping it re-notifies the other kiln masters (the actor is skipped).
+	// Dropping it re-notifies the other kiln masters (the actor is skipped)
+	// and refreshes the card.
 	kim.mustDo("POST", base+"/unclaim", nil, http.StatusOK)
-	if got := dmRecipients(drainOutbox(t, pool)); !slices.Equal(got, []int64{leeID}) {
+	rows := drainOutbox(t, pool)
+	if got := dmRecipients(rows); !slices.Equal(got, []int64{leeID}) {
 		t.Fatalf("unclaim DMs = %v, want the other KM", got)
 	}
-	d = alice.mustDo("GET", base, nil, http.StatusOK)
-	if jget(d, "firing", "status") != "proposed" || jget(d, "firing", "managed_by") != nil {
+	if !slices.ContainsFunc(rows, func(r outboxRow) bool { return r.kind == "channel_upsert" }) {
+		t.Fatalf("unclaim should refresh the card: %+v", rows)
+	}
+	// It stays accepted, announced and open for requests (D63).
+	d = bob.mustDo("GET", base, nil, http.StatusOK)
+	if jget(d, "firing", "status") != "scheduled" || jget(d, "firing", "managed_by") != nil ||
+		jget(d, "firing", "announce") != true || jget(d, "firing", "requests_open") != true {
 		t.Fatalf("after unclaim = %v", d["firing"])
+	}
+	if jget(d, "can", "unclaim") != false {
+		t.Fatalf("nobody owns it, so nobody can drop it: %v", d["can"])
+	}
+	if d = lee.mustDo("GET", base, nil, http.StatusOK); jget(d, "can", "claim") != true {
+		t.Fatalf("another KM can take it: %v", d["can"])
 	}
 }
 

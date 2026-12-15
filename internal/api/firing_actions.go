@@ -38,6 +38,9 @@ func (s *Server) mutateFiring(w http.ResponseWriter, r *http.Request, fn mutateF
 		if err != nil {
 			return err
 		}
+		if !canSeeFiring(f, u) {
+			return errNotFound
+		}
 		var batch notify.Batch
 		if warnings, err = fn(r.Context(), q, f, u, &batch); err != nil {
 			return err
@@ -352,7 +355,7 @@ func actorFor(u *currentUser) firing.Actor {
 }
 
 func stateOf(f db.Firing) firing.State {
-	return firing.State{Status: f.Status, WasScheduled: f.WasScheduled}
+	return firing.State{Status: f.Status}
 }
 
 func canChangeProfile(status db.FiringStatus) bool {
@@ -377,6 +380,20 @@ func (s *Server) handleClaim(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		note := fmt.Sprintf("%s took this firing", u.DisplayName)
+		// Taking a proposal accepts it (D59). It's announced unless it's
+		// already full (D61); the flag is never recomputed.
+		announce := false
+		if f.Status == firing.Proposed {
+			approved, err := q.ApprovedShares(ctx, f.ID)
+			if err != nil {
+				return nil, err
+			}
+			announce = firing.AnnounceOnAccept(firing.ComputeFullness(f.ProposerSharePct, approved, f.FullnessOverridePct).Display)
+			note = fmt.Sprintf("%s accepted and took this firing", u.DisplayName)
+			if !announce {
+				note += " (full, so it wasn't announced)"
+			}
+		}
 		var updated db.Firing
 		if f.ManagedByUserID != nil {
 			if !in.Takeover {
@@ -392,12 +409,17 @@ func (s *Server) handleClaim(w http.ResponseWriter, r *http.Request) {
 			url := notify.FiringURL(s.cfg.AppBaseURL, f.ID)
 			n.DM([]int64{previous}, notify.DMTakenOver(f, s.studioLocation(ctx, q), u.DisplayName, url))
 		} else {
-			updated, err = q.ClaimFiring(ctx, db.ClaimFiringParams{ID: f.ID, UserID: &u.ID})
+			updated, err = q.ClaimFiring(ctx, db.ClaimFiringParams{ID: f.ID, UserID: &u.ID, Announce: announce})
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil, conflict("another kiln master just took this firing")
 			}
 			if err != nil {
 				return nil, err
+			}
+			if f.Status == firing.Proposed {
+				// Tell the proposer it's on (skipped if they accepted their own).
+				n.DM([]int64{f.ProposedByUserID}, notify.DMProposalAccepted(f, s.studioLocation(ctx, q), u.DisplayName,
+					announce, notify.FiringURL(s.cfg.AppBaseURL, f.ID)))
 			}
 		}
 		from, target := f.Status, to
@@ -419,17 +441,16 @@ func (s *Server) handleUnclaim(w http.ResponseWriter, r *http.Request) {
 		if !u.Roles.CanEditSettings() && *f.ManagedByUserID != u.ID {
 			return nil, forbidden("only the kiln master running this firing can drop it")
 		}
-		to, err := firing.Unclaim(stateOf(f))
-		if err != nil {
+		// The status stays as it is (D63): an accepted firing stays public.
+		if _, err := firing.Unclaim(stateOf(f)); err != nil {
 			return nil, err
 		}
 		updated, err := q.UnclaimFiring(ctx, f.ID)
 		if err != nil {
 			return nil, err
 		}
-		from := f.Status
 		note := fmt.Sprintf("%s dropped responsibility", u.DisplayName)
-		if err := s.logEvent(ctx, q, updated, u, firing.EventUnclaimed, &from, &to, &note); err != nil {
+		if err := s.logEvent(ctx, q, updated, u, firing.EventUnclaimed, nil, nil, &note); err != nil {
 			return nil, err
 		}
 		kms, err := q.ListKilnMasterIDs(ctx)
@@ -506,15 +527,11 @@ func (s *Server) handleChangeProfile(w http.ResponseWriter, r *http.Request) {
 
 // changeStatus applies a state machine result and writes the event.
 func (s *Server) changeStatus(ctx context.Context, q *db.Queries, f db.Firing, u *currentUser, to db.FiringStatus, holdReason, cancelReason, note *string) (db.Firing, error) {
-	wasScheduled := f.WasScheduled
-	if to == firing.OnHold {
-		wasScheduled = f.Status == firing.Scheduled
-	}
 	if to != firing.OnHold {
 		holdReason = nil
 	}
 	updated, err := q.SetFiringStatus(ctx, db.SetFiringStatusParams{
-		ID: f.ID, Status: to, WasScheduled: wasScheduled, HoldReason: holdReason, CancelReason: cancelReason,
+		ID: f.ID, Status: to, HoldReason: holdReason, CancelReason: cancelReason,
 	})
 	if err != nil {
 		return updated, err
@@ -604,7 +621,7 @@ func (s *Server) reschedule(ctx context.Context, q *db.Queries, f db.Firing, u *
 	return s.dmParticipants(ctx, q, f, n, notify.DMRescheduled(f, day, notify.FiringURL(s.cfg.AppBaseURL, f.ID)))
 }
 
-// handleRelease: on_hold → proposed/scheduled, optionally with a new day.
+// handleRelease: on_hold → scheduled, optionally with a new day.
 func (s *Server) handleRelease(w http.ResponseWriter, r *http.Request) {
 	var in rescheduleInput
 	if !s.readJSON(w, r, &in) {
@@ -715,7 +732,13 @@ func (s *Server) handleRequestsWindow(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		var warnings []string
-		if !in.Closed && !firing.RequestsOpen(window(updated), s.now()) {
+		switch {
+		case in.Closed || firing.RequestsOpen(window(updated), s.now()):
+		case f.Status == firing.Proposed:
+			warnings = append(warnings, "Requests open once a kiln master accepts this firing.")
+		case !f.Announce && (f.Status == firing.Scheduled || f.Status == firing.OnHold):
+			warnings = append(warnings, "This firing was full when it was accepted, so it wasn't announced and doesn't take requests.")
+		default:
 			warnings = append(warnings, fmt.Sprintf("Requests still can't be made while the firing is %s.", firing.Label(f.Status)))
 		}
 		return warnings, s.logEvent(ctx, q, f, u, event, nil, nil, nil)
@@ -732,4 +755,37 @@ func (s *Server) dmParticipants(ctx context.Context, q *db.Queries, f db.Firing,
 	}
 	n.DM(ids, text)
 	return nil
+}
+
+// handleDecline: a kiln master turns a proposal down with a reason (D60). It
+// was never announced, so nothing goes to the channel; only the proposer is
+// told, by DM.
+func (s *Server) handleDecline(w http.ResponseWriter, r *http.Request) {
+	var in reasonInput
+	if !s.readJSON(w, r, &in) {
+		return
+	}
+	s.mutateFiring(w, r, func(ctx context.Context, q *db.Queries, f db.Firing, u *currentUser, n *notify.Batch) ([]string, error) {
+		to, err := firing.Decline(stateOf(f), actorFor(u))
+		if err != nil {
+			return nil, err
+		}
+		reason, err := text("reason", in.Reason, maxReason, true)
+		if err != nil {
+			return nil, err
+		}
+		if _, err := q.DeclineFiring(ctx, db.DeclineFiringParams{ID: f.ID, Reason: &reason}); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return nil, conflict("this firing is no longer waiting for a kiln master")
+			}
+			return nil, err
+		}
+		if err := s.logEvent(ctx, q, f, u, firing.EventDeclined, &f.Status, &to, &reason); err != nil {
+			return nil, err
+		}
+		n.SkipChannel = true
+		n.DM([]int64{f.ProposedByUserID}, notify.DMProposalDeclined(f, s.studioLocation(ctx, q), reason,
+			notify.FiringURL(s.cfg.AppBaseURL, f.ID)))
+		return nil, nil
+	})
 }

@@ -187,6 +187,9 @@ func (r *Runner) responsible(ctx context.Context, q *db.Queries, f db.Firing) ([
 func (r *Runner) apply(ctx context.Context, q *db.Queries, f db.Firing, st db.Setting, hasOwner bool, pct int, due Result, now time.Time) error {
 	loc := studioLoc(st.Timezone)
 	url := notify.FiringURL(r.notifyCfg.BaseURL, f.ID)
+	if due.AutoDecline {
+		return r.autoDecline(ctx, q, f, loc, url, now)
+	}
 	responsible, ownerName, err := r.responsible(ctx, q, f)
 	if err != nil {
 		return err
@@ -295,6 +298,29 @@ func (r *Runner) apply(ctx context.Context, q *db.Queries, f db.Firing, st db.Se
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// autoDecline expires a proposal no kiln master took or declined by the end of
+// its day (D62). It was never on the channel, so only the proposer is told.
+func (r *Runner) autoDecline(ctx context.Context, q *db.Queries, f db.Firing, loc *time.Location, url string, now time.Time) error {
+	reason := firing.AutoDeclineReason
+	updated, err := q.DeclineFiring(ctx, db.DeclineFiringParams{ID: f.ID, Reason: &reason})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil // no longer proposed
+	} else if err != nil {
+		return err
+	}
+	from, to := f.Status, updated.Status
+	if err := q.InsertEvent(ctx, db.InsertEventParams{
+		FiringID: f.ID, Type: firing.EventDeclined, FromStatus: &from, ToStatus: &to,
+		OccurredAt: now, Note: &reason, Source: db.EventSourceSystem,
+	}); err != nil {
+		return err
+	}
+	batch := notify.Batch{SkipChannel: true}
+	batch.DM([]int64{f.ProposedByUserID}, notify.DMProposalDeclined(f, loc, reason, url))
+	r.log.Info("jobs ran", "firing", f.ID, "auto_decline", true)
+	return notify.Enqueue(ctx, q, r.notifyCfg, f.ID, 0, &batch)
+}
 
 // ── Membership re-check ─────────────────────────────────────────────────────
 

@@ -144,6 +144,12 @@ func newEnv(t *testing.T) *env {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Most tests need a firing a kiln master has accepted and announced, so
+	// its card gets posted (D61). TestUnannouncedCardsAreSkipped covers the rest.
+	if err := pool.QueryRow(ctx, `UPDATE firings SET status = 'scheduled', announce = true WHERE id = $1
+		RETURNING status, announce`, e.firing.ID).Scan(&e.firing.Status, &e.firing.Announce); err != nil {
+		t.Fatal(err)
+	}
 	return e
 }
 
@@ -188,7 +194,7 @@ func TestChannelMessageCreatedThenEditedInPlace(t *testing.T) {
 	equal(t, "slack unchanged", e.slack.take(), nil)
 
 	// A change edits the same message.
-	if _, err := e.q.SetFiringStatus(ctx, db.SetFiringStatusParams{ID: e.firing.ID, Status: firing.Scheduled}); err != nil {
+	if _, err := e.q.SetFiringStatus(ctx, db.SetFiringStatusParams{ID: e.firing.ID, Status: firing.OnHold}); err != nil {
 		t.Fatal(err)
 	}
 	e.enqueue(t, &Batch{}, e.userID)
@@ -310,7 +316,7 @@ func TestDeletedMessageIsReposted(t *testing.T) {
 	e.discord.take()
 
 	ctx := context.Background()
-	if _, err := e.q.SetFiringStatus(ctx, db.SetFiringStatusParams{ID: e.firing.ID, Status: firing.Scheduled}); err != nil {
+	if _, err := e.q.SetFiringStatus(ctx, db.SetFiringStatusParams{ID: e.firing.ID, Status: firing.OnHold}); err != nil {
 		t.Fatal(err)
 	}
 	e.discord.handler = func(w http.ResponseWriter, r *http.Request, _ map[string]any) {
@@ -348,4 +354,49 @@ func TestDryRunLogsWithoutTokens(t *testing.T) {
 	if len(e.discord.take())+len(e.slack.take()) != 0 {
 		t.Error("dry run must not call the APIs")
 	}
+}
+
+// Proposals and firings that were full at acceptance never reach the channel
+// (D59, D61); the rows are marked sent. Once a card exists it is always edited.
+func TestUnannouncedCardsAreSkipped(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	set := func(status firing.Status, announce bool) {
+		t.Helper()
+		if _, err := e.pool.Exec(ctx, `UPDATE firings SET status = $2, announce = $3 WHERE id = $1`,
+			e.firing.ID, status, announce); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	for _, c := range []struct {
+		status   firing.Status
+		announce bool
+	}{{firing.Proposed, false}, {firing.Scheduled, false}} {
+		set(c.status, c.announce)
+		e.enqueue(t, &Batch{Thread: "hi"}, e.userID)
+		if n := e.run(t); n != 2 {
+			t.Fatalf("%s/%v: processed %d rows, want 2", c.status, c.announce, n)
+		}
+		equal(t, "discord", e.discord.take(), nil)
+		equal(t, "slack", e.slack.take(), nil)
+		for _, r := range outboxRows(t, e) {
+			if r.Status != db.OutboxStatusSent {
+				t.Errorf("%s/%v: skipped row %d is %s, want sent", c.status, c.announce, r.ID, r.Status)
+			}
+		}
+	}
+
+	// Accepted and announced: the card is posted.
+	set(firing.Scheduled, true)
+	e.enqueue(t, &Batch{}, e.userID)
+	e.run(t)
+	equal(t, "discord post", e.discord.take(), []string{"POST /channels/D-CHAN/messages"})
+	e.slack.take()
+
+	// A card that exists is still edited, announced or not.
+	set(firing.Cancelled, false)
+	e.enqueue(t, &Batch{}, e.userID)
+	e.run(t)
+	equal(t, "discord edit", e.discord.take(), []string{"PATCH /channels/D-CHAN/messages/msg1"})
 }

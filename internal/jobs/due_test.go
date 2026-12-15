@@ -42,6 +42,8 @@ func TestCloseRequests(t *testing.T) {
 			closeAt, Result{CloseRequests: true, NeedsOwner: true}},
 		{"on hold + under-filled", func() Snapshot { s := snap(firing.OnHold, 10); s.HasOwner = false; return s }(),
 			closeAt, Result{CloseRequests: true, Underfilled: true, NeedsOwner: true}},
+		{"proposed is never under-filled", func() Snapshot { s := snap(firing.Proposed, 10); s.HasOwner = false; return s }(),
+			closeAt, Result{CloseRequests: true, NeedsOwner: true}},
 		{"already handled", func() Snapshot { s := snap(firing.Proposed, 10); s.CloseHandledAt = tp(closeAt); return s }(),
 			closeAt.Add(time.Hour), Result{}},
 		{"closed manually early", func() Snapshot { s := snap(firing.Scheduled, 20); s.ClosedManually = true; return s }(),
@@ -216,5 +218,38 @@ func TestAutoCooling(t *testing.T) {
 		if Due(s, rules, ends.Add(time.Hour)).AutoCooling {
 			t.Errorf("%s: auto cooling shouldn't apply", st)
 		}
+	}
+}
+
+func TestAutoDecline(t *testing.T) {
+	s := snap(firing.Proposed, 30)
+	s.HasOwner = false
+	s.CloseHandledAt = tp(start) // only the expiry is left
+	if Due(s, rules, start.Add(-time.Second)).AutoDecline {
+		t.Error("declined before the day ended")
+	}
+	if !Due(s, rules, start).AutoDecline {
+		t.Error("not declined at the end of the day")
+	}
+	if !Due(s, rules, start.Add(48*time.Hour)).AutoDecline {
+		t.Error("not declined well after the day")
+	}
+	for _, st := range []firing.Status{firing.Scheduled, firing.OnHold, firing.Firing, firing.Cooling,
+		firing.Completed, firing.Cancelled, firing.Declined} {
+		c := s
+		c.Status = st
+		if Due(c, rules, start.Add(time.Hour)).AutoDecline {
+			t.Errorf("%s: shouldn't auto-decline", st)
+		}
+	}
+	if got := Due(s, rules, start.Add(time.Hour)); !got.Any() {
+		t.Error("Any() should include AutoDecline")
+	}
+	// Overdue alerts are dropped when the proposal expires in the same tick.
+	late := snap(firing.Proposed, 10)
+	late.HasOwner = false
+	late.DayReminderAt = start.Add(-8 * time.Hour)
+	if got := Due(late, rules, start.Add(time.Minute)); got != (Result{AutoDecline: true}) {
+		t.Errorf("expired proposal with overdue alerts = %+v, want only AutoDecline", got)
 	}
 }

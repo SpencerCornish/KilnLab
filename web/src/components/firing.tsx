@@ -19,6 +19,7 @@ export const STATUS_LABELS: Record<FiringStatus, string> = {
   cooling: 'Cooling',
   completed: 'Completed',
   cancelled: 'Cancelled',
+  declined: 'Declined',
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -128,12 +129,19 @@ export function FiringCard({ firing, options }: { firing: FiringSummary; options
           )}
         </h3>
         {kiln && <p className="kc-caption kc-caption--body">{kiln}</p>}
-        {firing.status !== 'completed' && firing.status !== 'cancelled' && (
-          <p className={`kc-caption kc-caption--body${firing.managed_by ? '' : ' kc-warning'}`}>
-            {firing.managed_by ? `Run by ${firing.managed_by.name}` : 'Needs a kiln master'}
-          </p>
+        {firing.status === 'proposed' ? (
+          <p className="kc-caption kc-caption--body kc-warning">Waiting for a kiln master to accept</p>
+        ) : firing.status === 'declined' ? (
+          firing.decline_reason && <p className="kc-caption kc-caption--body">Declined: {firing.decline_reason}</p>
+        ) : (
+          firing.status !== 'completed' &&
+          firing.status !== 'cancelled' && (
+            <p className={`kc-caption kc-caption--body${firing.managed_by ? '' : ' kc-warning'}`}>
+              {firing.managed_by ? `Run by ${firing.managed_by.name}` : 'Needs a kiln master'}
+            </p>
+          )
         )}
-        {firing.status !== 'cancelled' && (
+        {firing.status !== 'cancelled' && firing.status !== 'declined' && (
           <>
             <FullnessBar fullness={firing.fullness} caption="none" />
             <Participants people={firing.participants} />

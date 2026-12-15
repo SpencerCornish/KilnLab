@@ -14,7 +14,7 @@ import {
   StatusBadge,
 } from '../components/firing'
 import { firingActions as act, getFiring, getOptions } from '../lib/api'
-import { PageSpinner } from '../lib/session'
+import { PageSpinner, useSession } from '../lib/session'
 import { formatDate, formatWhen, relative } from '../lib/time'
 import type {
   FiringDetail,
@@ -35,11 +35,12 @@ type SheetKind =
   | { kind: 'decide'; request: FiringRequest; decision: 'approve' | 'decline' }
   | { kind: 'withdraw'; request: FiringRequest }
   | { kind: 'unclaim' | 'takeover' | 'changeProfile' }
-  | { kind: 'hold' | 'release' | 'reschedule' | 'cancel' | 'fullness' }
+  | { kind: 'hold' | 'release' | 'reschedule' | 'cancel' | 'fullness' | 'decline' }
   | { kind: 'correct'; field: TimestampField }
 
 export default function FiringPage() {
   const id = Number(useParams().id)
+  const { me } = useSession()
   const { data, error, setData } = useLoad(() => Promise.all([getFiring(id), getOptions()]), [id])
   const [sheet, setSheet] = useState<SheetKind | null>(null)
   const [warnings, setWarnings] = useState<string[]>([])
@@ -93,7 +94,20 @@ export default function FiringPage() {
   }
 
   const kmControls =
-    can.claim || can.unclaim || can.change_profile || can.hold || can.release || can.reschedule || can.cancel || can.manage
+    can.claim ||
+    can.unclaim ||
+    can.change_profile ||
+    can.hold ||
+    can.release ||
+    can.reschedule ||
+    can.cancel ||
+    can.decline ||
+    can.manage
+  // A proposal is waiting for a kiln master to accept it (D59). Accepting a full
+  // one doesn't announce it (D61).
+  const proposed = f.status === 'proposed'
+  const fullAtAccept = f.fullness.display_pct >= 100
+  const unannounced = !f.announce && (f.status === 'scheduled' || f.status === 'on_hold')
   const canTakeOver = can.manage && !!f.managed_by && !can.unclaim
 
   return (
@@ -113,10 +127,21 @@ export default function FiringPage() {
           {kilnLabel(options, f.kiln_id) && ` · ${kilnLabel(options, f.kiln_id)}`}
           {` · about ${Math.round((f.firing_minutes / 60) * 10) / 10}h firing + ${Math.round((f.cooldown_minutes / 60) * 10) / 10}h cooldown`}
         </p>
-        {f.status !== 'completed' && f.status !== 'cancelled' && (
-          <p className={f.managed_by ? 'kc-data' : 'kc-warning'}>
-            {f.managed_by ? `Run by ${f.managed_by.name}` : 'Needs a kiln master'}
-          </p>
+        {proposed ? (
+          <>
+            <p className="kc-warning">Waiting for a kiln master to accept</p>
+            {me?.id === f.proposer.id && (
+              <p className="kc-caption kc-caption--body">Kiln masters have been asked to review this.</p>
+            )}
+          </>
+        ) : (
+          f.status !== 'completed' &&
+          f.status !== 'cancelled' &&
+          f.status !== 'declined' && (
+            <p className={f.managed_by ? 'kc-data' : 'kc-warning'}>
+              {f.managed_by ? `Run by ${f.managed_by.name}` : 'Needs a kiln master'}
+            </p>
+          )
         )}
         {f.started_at && (
           <p className="kc-data kc-muted">
@@ -128,6 +153,7 @@ export default function FiringPage() {
         )}
         {f.status === 'on_hold' && f.hold_reason && <p className="kc-warning">On hold: {f.hold_reason}</p>}
         {f.status === 'cancelled' && f.cancel_reason && <p className="kc-warning">Cancelled: {f.cancel_reason}</p>}
+        {f.status === 'declined' && f.decline_reason && <p className="kc-warning">Declined: {f.decline_reason}</p>}
       </section>
 
       {warnings.length > 0 && (
@@ -142,7 +168,7 @@ export default function FiringPage() {
       {!sheet && actionError && <Alert kind="error">{actionError}</Alert>}
 
       {/* Fullness + requests window */}
-      {f.status !== 'cancelled' && (
+      {f.status !== 'cancelled' && f.status !== 'declined' && (
         <section className="kc-plate">
           <header className="kc-plate__head">
             <span className="kc-label">Capacity</span>
@@ -152,9 +178,13 @@ export default function FiringPage() {
             <p className="kc-caption kc-caption--body">
               {f.requests_open
                 ? `Requests close ${formatWhen(f.requests_close_at, tz)} (${relative(f.requests_close_at)}).`
-                : f.requests_closed_manually
-                  ? 'Requests closed by a kiln master.'
-                  : 'Requests are closed.'}
+                : proposed
+                  ? 'Requests open once a kiln master accepts this firing.'
+                  : unannounced
+                    ? 'It was full when it was accepted, so it isn’t taking requests.'
+                    : f.requests_closed_manually
+                      ? 'Requests closed by a kiln master.'
+                      : 'Requests are closed.'}
             </p>
             {f.notes && <p className="kc-caption kc-caption--body whitespace-pre-wrap">{f.notes}</p>}
           </div>
@@ -171,8 +201,20 @@ export default function FiringPage() {
               onClick={() => run(() => act.claim(f.id))}
               className="kc-key kc-key--block kc-key--sub kc-key--fire kc-key--lg"
             >
-              Take this firing
-              <span className="kc-key__sub">Become the kiln master who runs it.</span>
+              {proposed ? 'Accept & take this firing' : 'Take this firing'}
+              <span className="kc-key__sub">
+                {!proposed
+                  ? 'Become the kiln master who runs it.'
+                  : fullAtAccept
+                    ? 'You run it; it’s full, so it won’t be announced.'
+                    : 'You run it; it’s announced to everyone.'}
+              </span>
+            </button>
+          )}
+          {can.decline && (
+            <button onClick={() => setSheet({ kind: 'decline' })} className="kc-key kc-key--block kc-key--sub kc-key--danger">
+              Decline
+              <span className="kc-key__sub">Turn it down; only the proposer is told why.</span>
             </button>
           )}
           {canTakeOver && (
@@ -528,7 +570,7 @@ function ActionSheets({
           danger
           onConfirm={() => run(() => act.unclaim(f.id))}
         >
-          <p>It will go back to needing a kiln master. Other kiln masters will be told.</p>
+          <p>It stays on the schedule without a kiln master. Other kiln masters will be told.</p>
         </ConfirmBody>
       )
       break
@@ -580,6 +622,23 @@ function ActionSheets({
       body = (
         <ReasonForm label="Why? (shown to everyone)" required busy={busy} submitLabel="Put on hold" onSubmit={(reason) => run(() => act.hold(f.id, reason))}>
           <p className="kc-caption kc-caption--body">Requests stay open unless you close them.</p>
+        </ReasonForm>
+      )
+      break
+    case 'decline':
+      title = 'Decline this proposal?'
+      body = (
+        <ReasonForm
+          label="Why? (sent to the proposer)"
+          required
+          danger
+          busy={busy}
+          submitLabel="Decline"
+          onSubmit={(reason) => run(() => act.decline(f.id, reason))}
+        >
+          <p className="kc-caption kc-caption--body">
+            {f.proposer.name} is told by DM. It isn't posted anywhere, and this can't be undone.
+          </p>
         </ReasonForm>
       )
       break
@@ -858,6 +917,8 @@ function describe(e: FiringEvent): string {
       return 'Took this firing'
     case 'unclaimed':
       return 'Dropped responsibility'
+    case 'declined':
+      return 'Declined the proposal'
     case 'profile_changed':
       return 'Changed the firing profile'
     case 'status_change':

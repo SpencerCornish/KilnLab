@@ -26,6 +26,7 @@ WHERE (status IN ('proposed', 'on_hold', 'scheduled') AND requests_close_handled
    OR (status IN ('proposed', 'on_hold', 'scheduled') AND day_reminder_sent_at IS NULL
        AND scheduled_date <= $2)
    OR (status = 'firing' AND firing_ends_at IS NOT NULL AND firing_ends_at <= $1)
+   OR (status = 'proposed' AND scheduled_date <= $2)
 ORDER BY id
 `
 
@@ -66,7 +67,7 @@ SET requests_close_handled_at = COALESCE($1, requests_close_handled_at),
     missed_unload_escalated_at = COALESCE($6, missed_unload_escalated_at),
     day_reminder_sent_at = COALESCE($7, day_reminder_sent_at)
 WHERE id = $8
-RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, was_scheduled, hold_reason, cancel_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, created_at, updated_at
+RETURNING id, kiln_id, proposed_by_user_id, managed_by_user_id, assigned_at, profile_id, firing_type, cone, title, notes, scheduled_date, status, announce, hold_reason, cancel_reason, decline_reason, proposer_description, proposer_share_pct, proposer_cone, proposer_clay_body, fullness_override_pct, requests_close_at, requests_closed_manually, firing_minutes, cooldown_minutes, started_at, firing_ends_at, unloadable_at, cooling_at, unloaded_at, underfilled_alert_sent_at, requests_close_handled_at, missed_start_reminder_sent_at, missed_start_escalated_at, missed_unload_reminder_sent_at, missed_unload_escalated_at, day_reminder_sent_at, created_at, updated_at
 `
 
 type MarkJobsDoneParams struct {
@@ -106,9 +107,10 @@ func (q *Queries) MarkJobsDone(ctx context.Context, arg MarkJobsDoneParams) (Fir
 		&i.Notes,
 		&i.ScheduledDate,
 		&i.Status,
-		&i.WasScheduled,
+		&i.Announce,
 		&i.HoldReason,
 		&i.CancelReason,
+		&i.DeclineReason,
 		&i.ProposerDescription,
 		&i.ProposerSharePct,
 		&i.ProposerCone,

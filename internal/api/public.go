@@ -30,6 +30,7 @@ type publicFiringDTO struct {
 	RoomLeftPct      int             `json:"room_left_pct"`
 	RequestsCloseAt  time.Time       `json:"requests_close_at"`
 	RequestsOpen     bool            `json:"requests_open"`
+	Full             bool            `json:"full"`              // accepted while full, so never announced: booked, no requests (D61)
 	ParticipantCount int             `json:"participant_count"` // proposer + approved requests
 	StartedAt        *time.Time      `json:"started_at"`
 	UnloadableAt     *time.Time      `json:"unloadable_at"`
@@ -53,8 +54,9 @@ type upcomingDTO struct {
 }
 
 var (
-	upcomingStatuses = []string{"proposed", "on_hold", "scheduled", "firing", "cooling"}
-	calendarStatuses = []string{"proposed", "on_hold", "scheduled", "firing", "cooling", "completed"}
+	// Proposals are private until a kiln master accepts them (D59).
+	upcomingStatuses = []string{"on_hold", "scheduled", "firing", "cooling"}
+	calendarStatuses = []string{"on_hold", "scheduled", "firing", "cooling", "completed"}
 )
 
 // upcomingGrace keeps a not-yet-started firing listed a while after its start time.
@@ -133,6 +135,7 @@ func (s *Server) handleUpcoming(w http.ResponseWriter, r *http.Request) {
 			ID: f.ID, KilnName: names[f.KilnID], Title: f.Title, FiringType: f.FiringType, Cone: f.Cone,
 			ScheduledDate: Day(f.ScheduledDate), Status: f.Status, FullnessPct: full.Display, RoomLeftPct: full.RoomLeft,
 			RequestsCloseAt: f.RequestsCloseAt, RequestsOpen: firing.RequestsOpen(window(f), now),
+			Full:             !f.Announce && (f.Status == firing.Scheduled || f.Status == firing.OnHold),
 			ParticipantCount: int(row.ApprovedCount) + 1, StartedAt: f.StartedAt, UnloadableAt: f.UnloadableAt,
 		})
 	}
@@ -166,20 +169,25 @@ func calendarEvent(f db.Firing, full firing.Fullness, kiln, baseURL, host string
 	label := firing.Label(f.Status)
 	desc := "Status: " + strings.ToUpper(label[:1]) + label[1:]
 	if tentativeOrConfirmed(f.Status) {
-		desc += fmt.Sprintf("\nAbout %d%% full, room for ~%d%%", full.Display, full.RoomLeft)
-		desc += "\nRequests close " + f.RequestsCloseAt.In(loc).Format("Mon Jan 2, 3:04pm")
+		if f.Announce {
+			desc += fmt.Sprintf("\nAbout %d%% full, room for ~%d%%", full.Display, full.RoomLeft)
+			desc += "\nRequests close " + f.RequestsCloseAt.In(loc).Format("Mon Jan 2, 3:04pm")
+		} else {
+			// Accepted while full (D61): booked, but it never takes requests.
+			desc += "\nFull"
+		}
 	}
 	desc += "\n" + link
 	return ical.Event{
 		UID:         ical.UID("firing", f.ID, host),
 		Summary:     fmt.Sprintf("%s (%d%% full)", notify.Title(f), full.Display),
 		Description: desc, URL: link, Location: kiln, Start: start, End: end, AllDay: allDay, Modified: f.UpdatedAt,
-		Tentative: f.Status == firing.Proposed || f.Status == firing.OnHold,
+		Tentative: f.Status == firing.OnHold,
 	}
 }
 
 func tentativeOrConfirmed(st db.FiringStatus) bool {
-	return st == firing.Proposed || st == firing.OnHold || st == firing.Scheduled
+	return st == firing.OnHold || st == firing.Scheduled
 }
 
 func (s *Server) handleCalendar(w http.ResponseWriter, r *http.Request) {

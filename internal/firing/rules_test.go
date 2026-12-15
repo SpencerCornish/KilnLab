@@ -14,15 +14,31 @@ func TestRequestsWindow(t *testing.T) {
 	}
 	before, after := closeAt.Add(-time.Minute), closeAt
 	for _, s := range AllStatuses {
-		open := s == Proposed || s == OnHold || s == Scheduled
-		if got := RequestsOpen(Window{Status: s, CloseAt: closeAt}, before); got != open {
+		// Only accepted, announced firings take requests (D59, D61).
+		open := s == OnHold || s == Scheduled
+		if got := RequestsOpen(Window{Status: s, CloseAt: closeAt, Announce: true}, before); got != open {
 			t.Errorf("%s before cutoff: open = %v", s, got)
 		}
-		if RequestsOpen(Window{Status: s, CloseAt: closeAt}, after) {
+		if RequestsOpen(Window{Status: s, CloseAt: closeAt}, before) {
+			t.Errorf("%s not announced should be closed", s)
+		}
+		if RequestsOpen(Window{Status: s, CloseAt: closeAt, Announce: true}, after) {
 			t.Errorf("%s at cutoff should be closed", s)
 		}
-		if RequestsOpen(Window{Status: s, CloseAt: closeAt, ClosedManually: true}, before) {
+		if RequestsOpen(Window{Status: s, CloseAt: closeAt, ClosedManually: true, Announce: true}, before) {
 			t.Errorf("%s closed manually should be closed", s)
+		}
+	}
+	// A proposal never takes requests, even if the flag were somehow set.
+	if RequestsOpen(Window{Status: Proposed, CloseAt: closeAt, Announce: true}, before) {
+		t.Error("proposed firings must not take requests")
+	}
+}
+
+func TestAnnounceOnAccept(t *testing.T) {
+	for pct, want := range map[int]bool{0: true, 30: true, 99: true, 100: false} {
+		if got := AnnounceOnAccept(pct); got != want {
+			t.Errorf("AnnounceOnAccept(%d) = %v, want %v", pct, got, want)
 		}
 	}
 }

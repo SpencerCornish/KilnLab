@@ -24,6 +24,11 @@ func TestPublicUpcomingAndCalendar(t *testing.T) {
 	soon := mk(alice, 72*time.Hour, 40)
 	far := mk(alice, 60*24*time.Hour, 10) // beyond the 30-day window
 	cancelled := mk(km, 96*time.Hour, 10)
+	proposal := mk(alice, 100*time.Hour, 20) // never accepted: private (D59)
+	_ = proposal
+	for _, b := range []string{soon, far, cancelled} {
+		km.mustDo("POST", b+"/claim", nil, http.StatusOK)
+	}
 	km.mustDo("POST", cancelled+"/cancel", map[string]any{"reason": "nope"}, http.StatusOK)
 	d := bob.mustDo("POST", soon+"/requests", map[string]any{"description": "bowls", "share_pct": 35, "cone": "6"}, http.StatusOK)
 	km.mustDo("POST", fmt.Sprintf("%s/requests/%d/decide", soon, int64(jget(d, "my_request", "id").(float64))),
@@ -60,7 +65,8 @@ func TestPublicUpcomingAndCalendar(t *testing.T) {
 		t.Fatalf("want only the soon firing, got %d: %v", len(firings), firings)
 	}
 	f := firings[0].(map[string]any)
-	if f["fullness_pct"] != 75.0 || f["room_left_pct"] != 25.0 || f["participant_count"] != 2.0 || f["requests_open"] != true {
+	if f["fullness_pct"] != 75.0 || f["room_left_pct"] != 25.0 || f["participant_count"] != 2.0 ||
+		f["requests_open"] != true || f["full"] != false {
 		t.Fatalf("public firing = %v", f)
 	}
 	blackouts, ok := up["blackouts"].([]any)
@@ -84,7 +90,7 @@ func TestPublicUpcomingAndCalendar(t *testing.T) {
 	if n := strings.Count(string(ics), "BEGIN:VEVENT"); n != 1 {
 		t.Fatalf("events = %d\n%s", n, ics)
 	}
-	if !strings.Contains(string(ics), "SUMMARY:Cone 6 glaze (75% full)") || !strings.Contains(string(ics), "STATUS:TENTATIVE") {
+	if !strings.Contains(string(ics), "SUMMARY:Cone 6 glaze (75% full)") || !strings.Contains(string(ics), "STATUS:CONFIRMED") {
 		t.Fatalf("ics =\n%s", ics)
 	}
 }

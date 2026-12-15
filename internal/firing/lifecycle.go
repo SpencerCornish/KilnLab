@@ -40,14 +40,15 @@ func BlockedReason(s State, a Actor) string {
 
 var inProgress = []Status{Firing, Cooling}
 
-// activeAtKiln are the pre-start statuses that can be claimed/started at the wall.
-var activeAtKiln = []Status{Proposed, OnHold, Scheduled}
+// activeAtKiln are the pre-start statuses that matter at the wall. Proposals
+// aren't relevant there: a kiln master accepts them from the firing page.
+var activeAtKiln = []Status{OnHold, Scheduled}
 
 // KilnRelevanceWindow: pre-start firings this close to their day count.
 const KilnRelevanceWindow = 24 * time.Hour
 
-// RelevantAtKiln: any in-progress firing, or a proposed/on-hold/scheduled one
-// within ±24h of its day. Unclaimed firings appear so a KM can claim them.
+// RelevantAtKiln: any in-progress firing, or an on-hold/scheduled one within
+// ±24h of its day.
 func RelevantAtKiln(status Status, start, now time.Time) bool {
 	if slices.Contains(inProgress, status) {
 		return true

@@ -198,6 +198,7 @@ const (
 	FiringStatusCooling   FiringStatus = "cooling"
 	FiringStatusCompleted FiringStatus = "completed"
 	FiringStatusCancelled FiringStatus = "cancelled"
+	FiringStatusDeclined  FiringStatus = "declined"
 )
 
 func (e *FiringStatus) Scan(src interface{}) error {
@@ -243,7 +244,8 @@ func (e FiringStatus) Valid() bool {
 		FiringStatusFiring,
 		FiringStatusCooling,
 		FiringStatusCompleted,
-		FiringStatusCancelled:
+		FiringStatusCancelled,
+		FiringStatusDeclined:
 		return true
 	}
 	return false
@@ -258,6 +260,7 @@ func AllFiringStatusValues() []FiringStatus {
 		FiringStatusCooling,
 		FiringStatusCompleted,
 		FiringStatusCancelled,
+		FiringStatusDeclined,
 	}
 }
 
@@ -468,9 +471,10 @@ type Firing struct {
 	Notes                      string       `json:"notes"`
 	ScheduledDate              time.Time    `json:"scheduled_date"`
 	Status                     FiringStatus `json:"status"`
-	WasScheduled               bool         `json:"was_scheduled"`
+	Announce                   bool         `json:"announce"`
 	HoldReason                 *string      `json:"hold_reason"`
 	CancelReason               *string      `json:"cancel_reason"`
+	DeclineReason              *string      `json:"decline_reason"`
 	ProposerDescription        string       `json:"proposer_description"`
 	ProposerSharePct           int32        `json:"proposer_share_pct"`
 	ProposerCone               string       `json:"proposer_cone"`

@@ -98,7 +98,7 @@ function PublicFiringCard({ firing: f, tz }: { firing: PublicFiring; tz: string 
               fullness={{ display_pct: f.fullness_pct, room_left_pct: f.room_left_pct, calculated_pct: f.fullness_pct, overridden: false }}
             />
             <p className="kc-caption kc-caption--body">
-              {f.requests_open ? `Requests close ${formatWhen(f.requests_close_at, tz)}` : 'Requests closed'}
+              {f.full ? 'Full' : f.requests_open ? `Requests close ${formatWhen(f.requests_close_at, tz)}` : 'Requests closed'}
             </p>
             {f.requests_open ? (
               <Link to={`/firings/${f.id}?request=1`} className="kc-key kc-key--block kc-key--fire">

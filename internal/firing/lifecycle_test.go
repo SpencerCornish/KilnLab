@@ -61,7 +61,7 @@ func TestRelevantAtKiln(t *testing.T) {
 			t.Errorf("%s far from start: %v", s, got)
 		}
 	}
-	for _, s := range []Status{Proposed, OnHold, Scheduled} {
+	for _, s := range []Status{OnHold, Scheduled} {
 		for _, d := range []time.Duration{-24 * time.Hour, -time.Hour, 0, 23 * time.Hour, 24 * time.Hour} {
 			if !RelevantAtKiln(s, now.Add(d), now) {
 				t.Errorf("%s at %v should be relevant", s, d)
@@ -73,7 +73,8 @@ func TestRelevantAtKiln(t *testing.T) {
 			}
 		}
 	}
-	for _, s := range []Status{Completed, Cancelled} {
+	// Proposals are accepted from the firing page, not at the kiln.
+	for _, s := range []Status{Proposed, Completed, Cancelled, Declined} {
 		if RelevantAtKiln(s, now, now) {
 			t.Errorf("%s should not be relevant at the kiln", s)
 		}

@@ -43,9 +43,9 @@ func TestClaim(t *testing.T) {
 }
 
 func TestUnclaim(t *testing.T) {
+	// Dropping keeps the status (D63); a proposal has no owner to drop.
 	allowed := map[Status]Status{
-		Proposed:  Proposed,
-		Scheduled: Proposed,
+		Scheduled: Scheduled,
 		OnHold:    OnHold,
 	}
 	for _, from := range AllStatuses {
@@ -69,9 +69,10 @@ func TestManagementActions(t *testing.T) {
 		fn      action
 		allowed map[Status]Status // from → to
 	}{
-		"hold":    {Hold, map[Status]Status{Proposed: OnHold, Scheduled: OnHold}},
-		"release": {Release, map[Status]Status{OnHold: Proposed}},
-		"cancel":  {Cancel, map[Status]Status{Proposed: Cancelled, OnHold: Cancelled, Scheduled: Cancelled}},
+		"hold":    {Hold, map[Status]Status{Scheduled: OnHold}},
+		"release": {Release, map[Status]Status{OnHold: Scheduled}},
+		"cancel":  {Cancel, map[Status]Status{OnHold: Cancelled, Scheduled: Cancelled}},
+		"decline": {Decline, map[Status]Status{Proposed: Declined}},
 	}
 	for name, act := range actions {
 		for _, from := range AllStatuses {
@@ -92,13 +93,6 @@ func TestManagementActions(t *testing.T) {
 				}
 			}
 		}
-	}
-}
-
-func TestReleaseReturnsToScheduled(t *testing.T) {
-	got, err := Release(State{Status: OnHold, WasScheduled: true}, kilnMaster)
-	if err != nil || got != Scheduled {
-		t.Fatalf("release of held scheduled firing = %s, %v", got, err)
 	}
 }
 
@@ -127,6 +121,7 @@ func TestAdvance(t *testing.T) {
 		{"admin starts", Scheduled, Firing, admin, true},
 		{"member cannot start", Scheduled, Firing, member, false},
 		{"start only from scheduled", Proposed, Firing, kilnMaster, false},
+		{"a declined proposal can't start", Declined, Firing, kilnMaster, false},
 		{"cooling is automatic, not user-set", Scheduled, Cooling, kilnMaster, false},
 		{"member unloads while firing", Firing, Completed, member, true},
 		{"member unloads while cooling", Cooling, Completed, member, true},
@@ -149,8 +144,19 @@ func TestDecideAndActive(t *testing.T) {
 		if CanDecideRequests(s) != wantDecide {
 			t.Errorf("CanDecideRequests(%s) = %v", s, !wantDecide)
 		}
-		if IsActive(s) != (s != Completed && s != Cancelled) {
+		if IsActive(s) != (s != Completed && s != Cancelled && s != Declined) {
 			t.Errorf("IsActive(%s) wrong", s)
 		}
+	}
+}
+
+func TestLabel(t *testing.T) {
+	for s, want := range map[Status]string{Declined: "declined", OnHold: "on hold", Proposed: "proposed"} {
+		if got := Label(s); got != want {
+			t.Errorf("Label(%s) = %q, want %q", s, got, want)
+		}
+	}
+	if !slices.Contains(AllStatuses, Declined) {
+		t.Error("AllStatuses is missing declined")
 	}
 }

@@ -8,7 +8,8 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MAX_MARKS = 4
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-const publicStatus = (f: PublicFiring) => (f.status === 'on_hold' ? 'Waiting for more work' : STATUS_LABELS[f.status])
+const publicStatus = (f: PublicFiring) =>
+  f.full ? 'Full' : f.status === 'on_hold' ? 'Waiting for more work' : STATUS_LABELS[f.status]
 
 interface UpcomingCalendarProps {
   timezone: string
