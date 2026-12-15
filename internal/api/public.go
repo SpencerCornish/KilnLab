@@ -169,8 +169,13 @@ func calendarEvent(f db.Firing, full firing.Fullness, kiln, baseURL, host string
 	label := firing.Label(f.Status)
 	desc := "Status: " + strings.ToUpper(label[:1]) + label[1:]
 	if tentativeOrConfirmed(f.Status) {
-		desc += fmt.Sprintf("\nAbout %d%% full, room for ~%d%%", full.Display, full.RoomLeft)
-		desc += "\nRequests close " + f.RequestsCloseAt.In(loc).Format("Mon Jan 2, 3:04pm")
+		if f.Announce {
+			desc += fmt.Sprintf("\nAbout %d%% full, room for ~%d%%", full.Display, full.RoomLeft)
+			desc += "\nRequests close " + f.RequestsCloseAt.In(loc).Format("Mon Jan 2, 3:04pm")
+		} else {
+			// Accepted while full (D61): booked, but it never takes requests.
+			desc += "\nFull"
+		}
 	}
 	desc += "\n" + link
 	return ical.Event{

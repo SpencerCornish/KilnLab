@@ -254,6 +254,18 @@ func TestAcceptAnnouncesUnlessFull(t *testing.T) {
 	if f := byType["glaze"]; f == nil || f["full"] != false || f["requests_open"] != true {
 		t.Fatalf("open firing on /upcoming = %v", f)
 	}
+	// The calendar feed says it's full instead of promising a requests cutoff.
+	_, ics := publicBodies(t, e)
+	for _, ev := range strings.Split(ics, "BEGIN:VEVENT")[1:] {
+		unfolded := strings.ReplaceAll(ev, "\r\n ", "")
+		isFull := strings.Contains(unfolded, "Cone 04 bisque")
+		if isFull && (strings.Contains(unfolded, "Requests close") || !strings.Contains(unfolded, `\nFull`)) {
+			t.Fatalf("full firing's calendar event:\n%s", unfolded)
+		}
+		if !isFull && !strings.Contains(unfolded, "Requests close") {
+			t.Fatalf("open firing's calendar event lost its cutoff:\n%s", unfolded)
+		}
+	}
 	alice.mustDo("POST", fullBase+"/requests", map[string]any{"description": "x", "share_pct": 5, "cone": "04"}, http.StatusConflict)
 	alice.mustDo("POST", openBase+"/requests", map[string]any{"description": "x", "share_pct": 5, "cone": "6"}, http.StatusOK)
 }
@@ -434,6 +446,12 @@ func TestDropKeepsStatus(t *testing.T) {
 	if jget(d, "firing", "status") != "on_hold" || jget(d, "firing", "managed_by") != nil || jget(d, "firing", "announce") != true {
 		t.Fatalf("dropped while held = %v", d["firing"])
 	}
+	// With no owner there's nothing to drop, so not even an admin is offered it.
+	admin := e.loginWith("Ada", map[string]any{"admin": true})
+	if d := admin.mustDo("GET", base, nil, http.StatusOK); jget(d, "can", "unclaim") != false || jget(d, "can", "claim") != true {
+		t.Fatalf("admin on an unowned firing: %v", d["can"])
+	}
+	admin.mustDo("POST", base+"/unclaim", nil, http.StatusConflict)
 	// Release always goes back to scheduled.
 	d = kim.mustDo("POST", base+"/release", map[string]any{}, http.StatusOK)
 	if jget(d, "firing", "status") != "scheduled" || jget(d, "firing", "requests_open") != true {

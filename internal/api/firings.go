@@ -462,10 +462,11 @@ func (s *Server) firingDetail(ctx context.Context, q *db.Queries, id int64, u *c
 	ownerMe := f.ManagedByUserID != nil && *f.ManagedByUserID == u.ID
 	preStart := slices.Contains([]db.FiringStatus{firing.Proposed, firing.OnHold, firing.Scheduled}, f.Status)
 	d.Can = firingPermsDTO{
-		Request:       open && !hasLive && f.ProposedByUserID != u.ID,
-		Manage:        u.Roles.CanManageFirings() && firing.IsActive(f.Status),
-		Claim:         u.Roles.CanManageFirings() && f.ManagedByUserID == nil && ok(firing.Claim(st, actor)),
-		Unclaim:       (ownerMe || u.Roles.CanEditSettings()) && ok(firing.Unclaim(st)),
+		Request: open && !hasLive && f.ProposedByUserID != u.ID,
+		Manage:  u.Roles.CanManageFirings() && firing.IsActive(f.Status),
+		Claim:   u.Roles.CanManageFirings() && f.ManagedByUserID == nil && ok(firing.Claim(st, actor)),
+		// D63 makes "scheduled, no owner" a real state: there's nothing to drop then.
+		Unclaim:       f.ManagedByUserID != nil && (ownerMe || u.Roles.CanEditSettings()) && ok(firing.Unclaim(st)),
 		ChangeProfile: (ownerMe || u.Roles.CanEditSettings()) && preStart,
 		Hold:          ok(firing.Hold(st, actor)),
 		Release:       ok(firing.Release(st, actor)),
