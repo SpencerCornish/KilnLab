@@ -12,6 +12,7 @@ var (
 	rules = Rules{
 		UnderfilledPct: 50, MissedStartGrace: 2 * time.Hour,
 		MissedUnloadGrace: 3 * time.Hour, EscalationGrace: 2 * time.Hour,
+		AutoCompleteAfter: 24 * time.Hour,
 	}
 )
 
@@ -251,5 +252,86 @@ func TestAutoDecline(t *testing.T) {
 	late.DayReminderAt = start.Add(-8 * time.Hour)
 	if got := Due(late, rules, start.Add(time.Minute)); got != (Result{AutoDecline: true}) {
 		t.Errorf("expired proposal with overdue alerts = %+v, want only AutoDecline", got)
+	}
+}
+
+func TestUnloadReady(t *testing.T) {
+	unload := start.Add(30 * time.Hour)
+	s := snap(firing.Cooling, 80)
+	if Due(s, rules, unload.Add(time.Hour)).UnloadReady {
+		t.Error("no estimate: nothing to announce")
+	}
+	s.UnloadableAt = &unload
+	if Due(s, rules, unload.Add(-time.Second)).UnloadReady {
+		t.Error("ready before the estimate")
+	}
+	for _, st := range []firing.Status{firing.Firing, firing.Cooling} {
+		s.Status = st
+		if !Due(s, rules, unload).UnloadReady {
+			t.Errorf("%s: not ready at the estimate", st)
+		}
+		if !Due(s, rules, unload.Add(4*time.Hour)).UnloadReady {
+			t.Errorf("%s: not ready after the estimate", st)
+		}
+	}
+	for _, st := range []firing.Status{firing.Scheduled, firing.Completed, firing.Cancelled} {
+		s.Status = st
+		if Due(s, rules, unload.Add(time.Hour)).UnloadReady {
+			t.Errorf("%s: ready notice shouldn't apply", st)
+		}
+	}
+	s.Status = firing.Cooling
+	s.UnloadReadySentAt = &unload
+	if Due(s, rules, unload.Add(time.Hour)).UnloadReady {
+		t.Error("sent twice")
+	}
+	// Unclaimed firings still get the notice (it goes to every kiln master).
+	s.UnloadReadySentAt, s.HasOwner = nil, false
+	if !Due(s, rules, unload).UnloadReady {
+		t.Error("unclaimed: not ready")
+	}
+}
+
+func TestAutoComplete(t *testing.T) {
+	unload := start.Add(30 * time.Hour)
+	at := unload.Add(3*time.Hour + 2*time.Hour + 24*time.Hour) // grace + escalation + auto-complete
+	if got := AutoCompleteAt(unload, rules); !got.Equal(at) {
+		t.Fatalf("AutoCompleteAt = %v, want %v", got, at)
+	}
+	s := snap(firing.Cooling, 80)
+	if Due(s, rules, at.Add(time.Hour)).AutoComplete {
+		t.Error("no estimate: nothing to complete")
+	}
+	s.UnloadableAt = &unload
+	s.UnloadReadySentAt, s.MissedUnloadSentAt, s.MissedUnloadEscalatedAt = tp(unload), tp(unload), tp(unload)
+	if Due(s, rules, at.Add(-time.Second)).AutoComplete {
+		t.Error("completed before the summed graces")
+	}
+	for _, st := range []firing.Status{firing.Firing, firing.Cooling} {
+		s.Status = st
+		if !Due(s, rules, at).AutoComplete {
+			t.Errorf("%s: not completed at the summed graces", st)
+		}
+	}
+	for _, st := range []firing.Status{firing.Scheduled, firing.Completed, firing.Cancelled} {
+		s.Status = st
+		if Due(s, rules, at.Add(time.Hour)).AutoComplete {
+			t.Errorf("%s: auto-complete shouldn't apply", st)
+		}
+	}
+
+	// Nothing was sent yet (say the server was down): auto-complete is silent,
+	// so the ready notice and unload reminders are dropped.
+	fresh := snap(firing.Cooling, 80)
+	fresh.UnloadableAt = &unload
+	got := Due(fresh, rules, at)
+	if !got.AutoComplete || got.UnloadReady || got.MissedUnload || got.MissedUnloadEscalation {
+		t.Errorf("silent auto-complete: got %+v", got)
+	}
+	// Still firing: cooling is recorded in the same tick.
+	fresh.Status = firing.Firing
+	fresh.FiringEndsAt = &unload
+	if got := Due(fresh, rules, at); !got.AutoComplete || !got.AutoCooling {
+		t.Errorf("firing → completed: got %+v", got)
 	}
 }

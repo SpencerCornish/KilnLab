@@ -71,6 +71,7 @@ func TestRenderVariants(t *testing.T) {
 			f.UnloadableAt = &unloadable
 		}, "Cooling · ready to unload Fri 5:15am"},
 		{func(f *db.Firing) { f.Status = firing.Completed }, "✅ Ready for pickup"},
+		{func(f *db.Firing) { f.Status = firing.Completed; f.AutoCompletedAt = &unloadable }, "✅ Completed (assumed unloaded)"},
 		{func(f *db.Firing) { f.Status = firing.Cancelled; f.CancelReason = &reason }, "❌ Cancelled — not enough work"},
 		{func(f *db.Firing) { f.Status = firing.Scheduled }, "Status: Scheduled · ~30% full · room for ~70%"},
 	}

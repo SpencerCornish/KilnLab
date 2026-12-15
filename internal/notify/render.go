@@ -113,7 +113,11 @@ func RenderCard(in CardInput) Card {
 		}
 		c.Lines = append(c.Lines, line)
 	case firing.Completed:
-		c.Lines = append(c.Lines, "✅ Ready for pickup")
+		if f.AutoCompletedAt != nil {
+			c.Lines = append(c.Lines, "✅ Completed (assumed unloaded)")
+		} else {
+			c.Lines = append(c.Lines, "✅ Ready for pickup")
+		}
 	case firing.Cancelled:
 		reason := ""
 		if f.CancelReason != nil {

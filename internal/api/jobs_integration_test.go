@@ -103,7 +103,7 @@ func TestScheduledJobs(t *testing.T) {
 	km.mustDo("POST", base+"/status", map[string]any{"to": "firing"}, http.StatusOK)
 	drainOutbox(t, pool)
 	e.advance(2 * time.Hour)
-	tick(1) // auto-cooling card refresh
+	tick(1) // auto-cooling card refresh, plus the ready notice (no cooldown)
 	e.advance(2*time.Hour + 2*time.Minute)
 	rows = tick(1) // unload overdue after est. + 3h grace
 	if got := dmRecipients(rows); !slices.Equal(got, []int64{kimID}) {
@@ -112,7 +112,7 @@ func TestScheduledJobs(t *testing.T) {
 	tick(0)
 
 	// The timeline shows what the system did: under-filled, second close,
-	// missed start, missed unload, and the day-of reminder.
+	// missed start, ready to unload, missed unload, and the day-of reminder.
 	d = alice.mustDo("GET", base, nil, http.StatusOK)
 	alerts := 0
 	for _, ev := range d["events"].([]any) {
@@ -120,8 +120,8 @@ func TestScheduledJobs(t *testing.T) {
 			alerts++
 		}
 	}
-	if alerts != 5 {
-		t.Fatalf("alert events = %d, want 5", alerts)
+	if alerts != 6 {
+		t.Fatalf("alert events = %d, want 6", alerts)
 	}
 }
 
