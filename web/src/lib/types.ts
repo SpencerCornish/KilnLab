@@ -224,6 +224,17 @@ export interface Options {
   profiles: Profile[]
   /** Dates each kiln can't take new firings. */
   blackouts: Blackout[]
+  /** Days live firings hold on each kiln (their day and the next, to cool). */
+  booked: BookedDays[]
+}
+
+/** A live firing's kiln days (D64). No id or title: proposals are private. */
+export interface BookedDays {
+  kiln_id: number
+  /** YYYY-MM-DD: the firing day. */
+  start_date: string
+  /** YYYY-MM-DD, inclusive: the cooling / unload day. */
+  end_date: string
 }
 
 export interface KilnFiring {

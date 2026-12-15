@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { Alert, ConeSelect, Field, inputClass, ShareInput } from '../components/firing'
 import { createFiring, getOptions } from '../lib/api'
 import { PageSpinner, useSession } from '../lib/session'
-import { earliestDay } from '../lib/time'
+import { earliestDay, formatDate, shiftDay } from '../lib/time'
 import type { Options, Profile } from '../lib/types'
 import { useLoad } from '../lib/useLoad'
 
@@ -66,6 +66,10 @@ function ProposeForm({ options }: { options: Options }) {
   // Days this kiln is blacked out (maintenance and other needs). YYYY-MM-DD strings compare correctly.
   const blackouts = options.blackouts.filter((b) => b.kiln_id === kilnId)
   const blocked = blackouts.some((b) => day >= b.start_date && day <= b.end_date)
+  // Days other firings hold on this kiln: each books its day and the next to cool (D64).
+  // A new firing books day and day+1, so it clashes when those overlap a booked range.
+  const booked = options.booked.filter((b) => b.kiln_id === kilnId)
+  const clash = !!day && booked.some((b) => day <= b.end_date && shiftDay(day, 1) >= b.start_date)
 
   const firingCone = selected?.cone ?? customCone
   const firingMinutes = selected?.firing_minutes ?? Math.round(Number(customFiringHours) * 60)
@@ -223,7 +227,7 @@ function ProposeForm({ options }: { options: Options }) {
         label="Day"
         hint={
           <span className="kc-caption kc-caption--body block">
-            Booked for a day; the kiln runs sometime that day. Requests close {options.request_cutoff_hours}h before.
+            Booked for a day; the kiln runs sometime that day and cools the next. Requests close {options.request_cutoff_hours}h before.
             {blackouts.length > 0 && (
               <>
                 {' '}
@@ -232,6 +236,13 @@ function ProposeForm({ options }: { options: Options }) {
                   .map((b) => (b.start_date === b.end_date ? b.start_date : `${b.start_date}–${b.end_date}`))
                   .join(', ')}
                 .
+              </>
+            )}
+            {booked.length > 0 && (
+              <>
+                {' '}
+                Booked (firing and cooling day):{' '}
+                {booked.map((b) => `${formatDate(b.start_date)}–${formatDate(b.end_date)}`).join(', ')}.
               </>
             )}
           </span>
@@ -248,6 +259,12 @@ function ProposeForm({ options }: { options: Options }) {
       </Field>
 
       {blocked && <Alert kind="warning">That day is unavailable for this kiln. Pick another day.</Alert>}
+      {!blocked && clash && (
+        <Alert kind="warning">
+          Another firing has this kiln then. Each firing needs its day and the next to cool, so leave a free day between
+          firings. Pick another day.
+        </Alert>
+      )}
 
       <section className="space-y-4">
         <h2 className="kc-title kc-title--sm">Your work</h2>
@@ -274,7 +291,7 @@ function ProposeForm({ options }: { options: Options }) {
 
       {err && <Alert kind="error">{err}</Alert>}
 
-      <button type="submit" disabled={busy || blocked || activeKilns.length === 0} className="kc-key kc-key--block kc-key--fire">
+      <button type="submit" disabled={busy || blocked || clash || activeKilns.length === 0} className="kc-key kc-key--block kc-key--fire">
         {busy ? 'Proposing…' : 'Propose firing'}
       </button>
     </form>

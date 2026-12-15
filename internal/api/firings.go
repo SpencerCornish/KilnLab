@@ -513,6 +513,7 @@ type optionsDTO struct {
 	Kilns              []kilnDTO     `json:"kilns"` // active first; inactive kept for old firings
 	Profiles           []profileDTO  `json:"profiles"`
 	Blackouts          []blackoutDTO `json:"blackouts"` // dates each kiln can't take new firings
+	Booked             []bookedDTO   `json:"booked"`    // kiln days held by live firings (D64)
 }
 
 // handleOptions returns the settings the propose/request forms need.
@@ -548,6 +549,10 @@ func (s *Server) handleOptions(w http.ResponseWriter, r *http.Request) {
 	}
 	for _, b := range blackouts {
 		out.Blackouts = append(out.Blackouts, toBlackoutDTO(b))
+	}
+	if out.Booked, err = s.upcomingBooked(ctx, st.PublicPageDaysAhead); err != nil {
+		s.fail(w, r, err)
+		return
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -699,6 +704,9 @@ func (s *Server) handleCreateFiring(w http.ResponseWriter, r *http.Request) {
 			return badRequest("that day has already passed")
 		}
 		if err := s.requireAvailable(ctx, q, kiln.ID, day); err != nil {
+			return err
+		}
+		if err := s.checkKilnFree(ctx, q, kiln.ID, day, 0); err != nil {
 			return err
 		}
 		start := firing.DayStart(day, loc)

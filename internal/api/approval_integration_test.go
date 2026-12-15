@@ -199,7 +199,8 @@ func TestAcceptAnnouncesUnlessFull(t *testing.T) {
 	kim := e.login("Kim", true)
 
 	open := sam.mustDo("POST", "/api/firings", firingBody("glaze", "6", dayOf(e.now.Add(72*time.Hour)), "mugs", 40), http.StatusCreated)
-	full := sam.mustDo("POST", "/api/firings", firingBody("bisque", "04", dayOf(e.now.Add(96*time.Hour)), "a whole load", 100), http.StatusCreated)
+	// Two days after the open one: a firing books its day and the next (D64).
+	full := sam.mustDo("POST", "/api/firings", firingBody("bisque", "04", dayOf(e.now.Add(120*time.Hour)), "a whole load", 100), http.StatusCreated)
 	openBase := fmt.Sprintf("/api/firings/%d", int64(jget(open, "firing", "id").(float64)))
 	fullBase := fmt.Sprintf("/api/firings/%d", int64(jget(full, "firing", "id").(float64)))
 	run()
@@ -365,8 +366,15 @@ func TestAutoDeclineAtDayEnd(t *testing.T) {
 	dayRef := e.now.Add(72 * time.Hour)
 	d := sam.mustDo("POST", "/api/firings", firingBody("glaze", "6", dayOf(dayRef), "mugs", 30), http.StatusCreated)
 	base := fmt.Sprintf("/api/firings/%d", int64(jget(d, "firing", "id").(float64)))
-	// An accepted firing on the same day isn't touched.
-	other := kim.mustDo("POST", "/api/firings", firingBody("bisque", "04", dayOf(dayRef), "tiles", 30), http.StatusCreated)
+	// An accepted firing on the same day isn't touched. It's on a second kiln,
+	// since one kiln can't take two firings that close together (D64).
+	var secondKiln int64
+	if err := pool.QueryRow(context.Background(), `INSERT INTO kilns (name) VALUES ('Second kiln') RETURNING id`).Scan(&secondKiln); err != nil {
+		t.Fatal(err)
+	}
+	otherBody := firingBody("bisque", "04", dayOf(dayRef), "tiles", 30)
+	otherBody["kiln_id"] = secondKiln
+	other := kim.mustDo("POST", "/api/firings", otherBody, http.StatusCreated)
 	otherBase := fmt.Sprintf("/api/firings/%d", int64(jget(other, "firing", "id").(float64)))
 	kim.mustDo("POST", otherBase+"/claim", nil, http.StatusOK)
 	drainOutbox(t, pool)
