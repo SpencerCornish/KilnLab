@@ -31,3 +31,7 @@ const EventDeclined = "declined"
 // AutoDeclineReason is what the proposer is told when no kiln master took or
 // declined their proposal by the end of its day (D62).
 const AutoDeclineReason = "No kiln master took this firing in time"
+
+// EventJoined records a new proposal joining a waiting (on-hold) firing
+// instead of starting its own (D65). The proposer is the actor.
+const EventJoined = "joined"
