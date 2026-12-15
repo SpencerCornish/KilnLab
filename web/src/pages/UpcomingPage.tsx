@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
+import { UpcomingCalendar } from '../components/calendar'
 import { Alert, firingTitle, FullnessBar, StatusBadge } from '../components/firing'
 import { getUpcoming } from '../lib/api'
 import { PageSpinner, useSession } from '../lib/session'
@@ -40,17 +41,25 @@ export default function UpcomingPage() {
       {error && <Alert kind="error">Couldn't load firings: {error}</Alert>}
       {!data && !error && <PageSpinner />}
       {data && (
-        <section className="space-y-3">
-          {data.firings.length === 0 ? (
-            <div className="kc-plate kc-plate--pad text-center">
-              <p className="kc-caption kc-caption--body">
-                Nothing scheduled in the next {data.days_ahead} days. Be the first to propose a firing!
-              </p>
-            </div>
-          ) : (
-            data.firings.map((f) => <PublicFiringCard key={f.id} firing={f} tz={data.timezone} />)
-          )}
-        </section>
+        <div className="space-y-6">
+          <UpcomingCalendar
+            timezone={data.timezone}
+            daysAhead={data.days_ahead}
+            firings={data.firings}
+            blackouts={data.blackouts}
+          />
+          <section className="space-y-3">
+            {data.firings.length === 0 ? (
+              <div className="kc-plate kc-plate--pad text-center">
+                <p className="kc-caption kc-caption--body">
+                  Nothing scheduled in the next {data.days_ahead} days. Be the first to propose a firing!
+                </p>
+              </div>
+            ) : (
+              data.firings.map((f) => <PublicFiringCard key={f.id} firing={f} tz={data.timezone} />)
+            )}
+          </section>
+        </div>
       )}
 
       <CalendarLink />

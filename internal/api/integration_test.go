@@ -39,7 +39,7 @@ func openTestPool(t *testing.T) *pgxpool.Pool {
 		t.Fatalf("truncate: %v", err)
 	}
 	// Back to the single kiln seeded by the first migration.
-	if _, err := pool.Exec(ctx, `DELETE FROM kilns WHERE id <> (SELECT min(id) FROM kilns); DELETE FROM firing_profiles`); err != nil {
+	if _, err := pool.Exec(ctx, `DELETE FROM kiln_blackouts; DELETE FROM kilns WHERE id <> (SELECT min(id) FROM kilns); DELETE FROM firing_profiles`); err != nil {
 		t.Fatalf("reset kilns: %v", err)
 	}
 	if _, err := pool.Exec(ctx, `UPDATE kilns SET name = 'Studio kiln', active = true, interior_width_in = NULL,

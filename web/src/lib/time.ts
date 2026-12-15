@@ -13,6 +13,11 @@ export function formatWhen(iso: string, tz: string): string {
 // kiln runs sometime that day. Day values are plain dates, so they never shift
 // with the viewer's timezone.
 
+/** Today's studio-local calendar day (yyyy-MM-dd). */
+export function todayIn(tz: string): string {
+  return format(TZDate.tz(tz), 'yyyy-MM-dd')
+}
+
 /** A scheduled day as a local calendar date (no timezone conversion). */
 export function parseDay(ymd: string): Date {
   const [y, m, d] = ymd.split('-').map(Number)

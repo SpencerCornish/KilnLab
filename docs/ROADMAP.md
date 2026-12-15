@@ -22,6 +22,8 @@ _2026-11-16 firing ownership + profiles (branch `feature/firing-ownership-profil
 
 _2026-11-16 button sub-text: kiln-master controls and lifecycle steps now show a permanent one-line explanation under the label (e.g. Change profile — "Swap the program, timing or cone"; START FIRING — "Records the start; cool and unload times follow") using `.kc-key--sub` / `.kc-key__sub`. Obvious buttons stay plain._
 
+_2026-11-16 `/upcoming` calendar: a read-only month grid shows upcoming firings as status-coloured cone chips (hover or keyboard focus for title, type, status, and room left) and kiln blackout days hatched with their details on hover. It sits in a collapsible disclosure below the propose button. `/api/public/upcoming` now carries the in-window blackouts. Unit + integration tested; `make test`, `go vet` and `tsc` green (D58)._
+
 
 ---
 

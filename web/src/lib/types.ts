@@ -317,10 +317,22 @@ export interface PublicFiring {
   unloadable_at: string | null
 }
 
+export interface PublicBlackout {
+  id: number
+  kiln_name?: string
+  /** YYYY-MM-DD, inclusive. */
+  start_date: string
+  /** YYYY-MM-DD, inclusive. */
+  end_date: string
+  reason?: string
+}
+
 export interface Upcoming {
   timezone: string
   days_ahead: number
   firings: PublicFiring[]
+  /** Kiln date ranges that can't take new firings. */
+  blackouts: PublicBlackout[]
 }
 
 // ── Admin settings ──────────────────────────────────────────────────────────

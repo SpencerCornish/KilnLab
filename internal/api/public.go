@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 
@@ -34,10 +35,21 @@ type publicFiringDTO struct {
 	UnloadableAt     *time.Time      `json:"unloadable_at"`
 }
 
+// publicBlackoutDTO is a kiln's unavailable date range as the public page sees
+// it: dates plus the reason, with the kiln named only when there are several.
+type publicBlackoutDTO struct {
+	ID        int64  `json:"id"`
+	KilnName  string `json:"kiln_name,omitempty"`
+	StartDate Day    `json:"start_date"`
+	EndDate   Day    `json:"end_date"`
+	Reason    string `json:"reason,omitempty"`
+}
+
 type upcomingDTO struct {
-	Timezone  string            `json:"timezone"`
-	DaysAhead int32             `json:"days_ahead"`
-	Firings   []publicFiringDTO `json:"firings"`
+	Timezone  string              `json:"timezone"`
+	DaysAhead int32               `json:"days_ahead"`
+	Firings   []publicFiringDTO   `json:"firings"`
+	Blackouts []publicBlackoutDTO `json:"blackouts"`
 }
 
 var (
@@ -76,9 +88,10 @@ func (s *Server) handleUpcoming(w http.ResponseWriter, r *http.Request) {
 	}
 	now := s.now()
 	loc := s.studioLocation(ctx, s.queries)
+	today := firing.DayOf(now, loc)
+	until := firing.DayOf(now.AddDate(0, 0, int(st.PublicPageDaysAhead)), loc)
 	rows, err := s.queries.ListPublicFirings(ctx, db.ListPublicFiringsParams{
-		Statuses: upcomingStatuses, Since: firing.DayOf(now.Add(-upcomingGrace), loc),
-		Until: firing.DayOf(now.AddDate(0, 0, int(st.PublicPageDaysAhead)), loc),
+		Statuses: upcomingStatuses, Since: firing.DayOf(now.Add(-upcomingGrace), loc), Until: until,
 	})
 	if err != nil {
 		s.fail(w, r, err)
@@ -89,7 +102,30 @@ func (s *Server) handleUpcoming(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	out := upcomingDTO{Timezone: st.Timezone, DaysAhead: st.PublicPageDaysAhead, Firings: make([]publicFiringDTO, 0, len(rows))}
+	blackouts, err := s.queries.ListBlackouts(ctx)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	out := upcomingDTO{
+		Timezone: st.Timezone, DaysAhead: st.PublicPageDaysAhead,
+		Firings: make([]publicFiringDTO, 0, len(rows)), Blackouts: make([]publicBlackoutDTO, 0, len(blackouts)),
+	}
+	for _, b := range blackouts {
+		// Only the ranges that touch the page's window matter to visitors.
+		if b.EndDate.Before(today) || b.StartDate.After(until) {
+			continue
+		}
+		out.Blackouts = append(out.Blackouts, publicBlackoutDTO{
+			ID: b.ID, KilnName: names[b.KilnID], StartDate: Day(b.StartDate), EndDate: Day(b.EndDate), Reason: b.Reason,
+		})
+	}
+	sort.Slice(out.Blackouts, func(i, j int) bool {
+		if out.Blackouts[i].StartDate != out.Blackouts[j].StartDate {
+			return time.Time(out.Blackouts[i].StartDate).Before(time.Time(out.Blackouts[j].StartDate))
+		}
+		return out.Blackouts[i].ID < out.Blackouts[j].ID
+	})
 	for _, row := range rows {
 		f := row.Firing
 		full := firing.ComputeFullness(f.ProposerSharePct, []int32{row.ApprovedSharePct}, f.FullnessOverridePct)

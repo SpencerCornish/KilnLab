@@ -30,6 +30,14 @@ func TestPublicUpcomingAndCalendar(t *testing.T) {
 		map[string]any{"decision": "approve"}, http.StatusOK)
 	_ = far
 
+	// A blackout in the window rides along so the page can shade those days.
+	admin := e.loginWith("Ada", map[string]any{"admin": true})
+	opts := admin.mustDo("GET", "/api/options", nil, http.StatusOK)
+	kilnID := int64(opts["kilns"].([]any)[0].(map[string]any)["id"].(float64))
+	blackoutDay := dayOf(e.now.Add(120 * time.Hour))
+	admin.mustDo("POST", "/api/admin/blackouts", map[string]any{"kiln_id": kilnID,
+		"start_date": blackoutDay, "end_date": blackoutDay, "reason": "maintenance"}, http.StatusCreated)
+
 	// No login needed; no names or notes leak.
 	anon := &apiClient{e: e, c: newClient(t)}
 	resp, err := anon.c.Get(e.srv.URL + "/api/public/upcoming")
@@ -54,6 +62,13 @@ func TestPublicUpcomingAndCalendar(t *testing.T) {
 	f := firings[0].(map[string]any)
 	if f["fullness_pct"] != 75.0 || f["room_left_pct"] != 25.0 || f["participant_count"] != 2.0 || f["requests_open"] != true {
 		t.Fatalf("public firing = %v", f)
+	}
+	blackouts, ok := up["blackouts"].([]any)
+	if !ok || len(blackouts) != 1 {
+		t.Fatalf("public blackouts = %v", up["blackouts"])
+	}
+	if b := blackouts[0].(map[string]any); b["start_date"] != blackoutDay || b["reason"] != "maintenance" {
+		t.Fatalf("public blackout = %v", b)
 	}
 
 	// Calendar: the non-cancelled firings in the window, as text/calendar.
