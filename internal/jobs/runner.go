@@ -116,6 +116,7 @@ func rulesFrom(st db.Setting) Rules {
 		MissedStartGrace:  time.Duration(st.MissedStartGraceMinutes) * time.Minute,
 		MissedUnloadGrace: time.Duration(st.MissedUnloadGraceMinutes) * time.Minute,
 		EscalationGrace:   time.Duration(st.EscalationGraceMinutes) * time.Minute,
+		AutoCompleteAfter: time.Duration(st.AutoCompleteHours) * time.Hour,
 	}
 }
 
@@ -150,6 +151,7 @@ func (r *Runner) process(ctx context.Context, id int64, now time.Time) (bool, er
 			MissedUnloadSentAt:      f.MissedUnloadReminderSentAt,
 			MissedUnloadEscalatedAt: f.MissedUnloadEscalatedAt,
 			DayReminderSentAt:       f.DayReminderSentAt,
+			UnloadReadySentAt:       f.UnloadReadySentAt,
 		}, rulesFrom(st), now)
 		if !due.Any() {
 			return nil
@@ -202,7 +204,7 @@ func (r *Runner) apply(ctx context.Context, q *db.Queries, f db.Firing, st db.Se
 	}
 	var marks db.MarkJobsDoneParams
 	marks.ID = f.ID
-	batch := notify.Batch{SkipChannel: !(due.CloseRequests || due.AutoCooling)}
+	batch := notify.Batch{SkipChannel: !(due.CloseRequests || due.AutoCooling || due.UnloadReady || due.AutoComplete)}
 
 	if due.AutoCooling && f.FiringEndsAt != nil {
 		coolingAt := *f.FiringEndsAt
@@ -287,13 +289,42 @@ func (r *Runner) apply(ctx context.Context, q *db.Queries, f db.Firing, st db.Se
 		}
 	}
 
+	if due.UnloadReady {
+		// D66: the only end-of-firing notice; the cooling transition itself is silent.
+		marks.UnloadReadySentAt = &now
+		batch.ThreadReply(notify.ThreadUnloadReady())
+		batch.DM(responsible, notify.AlertUnloadReady(f, loc, url))
+		if err := event(firing.EventAlertSent, "Kiln masters told: cooled and ready to unload"); err != nil {
+			return err
+		}
+	}
+	if due.AutoComplete {
+		// D67: assume it was unloaded. Silent: no thread reply and no pickup
+		// DMs, only the card edit.
+		from := f.Status
+		if due.AutoCooling {
+			from = firing.Cooling
+		}
+		if _, err := q.AutoCompleteFiring(ctx, db.AutoCompleteFiringParams{ID: f.ID, Now: now}); err != nil {
+			return err
+		}
+		to := firing.Completed
+		if err := q.InsertEvent(ctx, db.InsertEventParams{
+			FiringID: f.ID, Type: firing.EventStatusChange, FromStatus: &from, ToStatus: &to,
+			OccurredAt: now, Note: ptr("Assumed unloaded"), Source: db.EventSourceSystem,
+		}); err != nil {
+			return err
+		}
+	}
+
 	if _, err := q.MarkJobsDone(ctx, marks); err != nil {
 		return err
 	}
 	r.log.Info("jobs ran", "firing", f.ID, "auto_cooling", due.AutoCooling, "close", due.CloseRequests,
 		"underfilled", due.Underfilled, "needs_owner", due.NeedsOwner, "missed_start", due.MissedStart,
 		"missed_start_escalation", due.MissedStartEscalation, "missed_unload", due.MissedUnload,
-		"missed_unload_escalation", due.MissedUnloadEscalation, "day_reminder", due.DayReminder)
+		"missed_unload_escalation", due.MissedUnloadEscalation, "day_reminder", due.DayReminder,
+		"unload_ready", due.UnloadReady, "auto_complete", due.AutoComplete)
 	return notify.Enqueue(ctx, q, r.notifyCfg, f.ID, 0, &batch)
 }
 

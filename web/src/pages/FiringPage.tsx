@@ -147,10 +147,11 @@ export default function FiringPage() {
           <p className="kc-data kc-muted">
             Started {formatWhen(f.started_at, tz)}
             {f.unloaded_at
-              ? ` · unloaded ${formatWhen(f.unloaded_at, tz)}`
+              ? ` · ${f.auto_completed_at ? 'assumed unloaded' : 'unloaded'} ${formatWhen(f.unloaded_at, tz)}`
               : f.unloadable_at && ` · ready to unload ${formatWhen(f.unloadable_at, tz)}`}
           </p>
         )}
+        {f.auto_completed_at && <p className="kc-data kc-muted">Marked complete automatically</p>}
         {f.status === 'on_hold' && f.hold_reason && <p className="kc-warning">On hold: {f.hold_reason}</p>}
         {f.status === 'cancelled' && f.cancel_reason && <p className="kc-warning">Cancelled: {f.cancel_reason}</p>}
         {f.status === 'declined' && f.decline_reason && <p className="kc-warning">Declined: {f.decline_reason}</p>}

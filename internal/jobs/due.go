@@ -30,6 +30,7 @@ type Snapshot struct {
 	MissedUnloadSentAt      *time.Time
 	MissedUnloadEscalatedAt *time.Time
 	DayReminderSentAt       *time.Time
+	UnloadReadySentAt       *time.Time
 }
 
 // Rules are the settings that tune the jobs.
@@ -38,6 +39,7 @@ type Rules struct {
 	MissedStartGrace  time.Duration
 	MissedUnloadGrace time.Duration
 	EscalationGrace   time.Duration
+	AutoCompleteAfter time.Duration // after the escalation is due: unloadable + both graces (D67)
 }
 
 // Result says what is due for a firing right now.
@@ -52,13 +54,15 @@ type Result struct {
 	DayReminder            bool // DM responsible KMs: the firing is today
 	AutoCooling            bool // firing → cooling at the profile's firing end
 	AutoDecline            bool // proposed and its day is over: decline it (D62)
+	UnloadReady            bool // thread reply + DM responsible KMs: cooled, ready to unload (D66)
+	AutoComplete           bool // never unloaded: complete silently, assumed unloaded (D67)
 }
 
 // Any reports whether anything is due.
 func (r Result) Any() bool {
 	return r.CloseRequests || r.Underfilled || r.NeedsOwner || r.MissedStart ||
 		r.MissedStartEscalation || r.MissedUnload || r.MissedUnloadEscalation ||
-		r.DayReminder || r.AutoCooling || r.AutoDecline
+		r.DayReminder || r.AutoCooling || r.AutoDecline || r.UnloadReady || r.AutoComplete
 }
 
 var (
@@ -123,5 +127,23 @@ func Due(s Snapshot, r Rules, now time.Time) Result {
 		out.AutoCooling = true
 	}
 
+	// D66: once the estimated cooldown is over, tell someone to go and unload.
+	if slices.Contains(inKiln, s.Status) && s.UnloadableAt != nil && s.UnloadReadySentAt == nil &&
+		!now.Before(*s.UnloadableAt) {
+		out.UnloadReady = true
+	}
+	// D67: long after the unload reminders, assume it was unloaded. This is
+	// silent, so it replaces any notice or reminder still due in the same tick.
+	if slices.Contains(inKiln, s.Status) && s.UnloadableAt != nil &&
+		!now.Before(AutoCompleteAt(*s.UnloadableAt, r)) {
+		out.AutoComplete = true
+		out.UnloadReady, out.MissedUnload, out.MissedUnloadEscalation = false, false, false
+	}
 	return out
+}
+
+// AutoCompleteAt is when a firing still not unloaded is completed by the system:
+// unloadable + missed-unload grace + escalation grace + auto-complete delay.
+func AutoCompleteAt(unloadableAt time.Time, r Rules) time.Time {
+	return unloadableAt.Add(r.MissedUnloadGrace + r.EscalationGrace + r.AutoCompleteAfter)
 }

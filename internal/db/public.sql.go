@@ -12,7 +12,7 @@ import (
 
 const listPublicFirings = `-- name: ListPublicFirings :many
 
-SELECT f.id, f.kiln_id, f.proposed_by_user_id, f.managed_by_user_id, f.assigned_at, f.profile_id, f.firing_type, f.cone, f.title, f.notes, f.scheduled_date, f.status, f.announce, f.hold_reason, f.cancel_reason, f.decline_reason, f.proposer_description, f.proposer_share_pct, f.proposer_cone, f.proposer_clay_body, f.fullness_override_pct, f.requests_close_at, f.requests_closed_manually, f.firing_minutes, f.cooldown_minutes, f.started_at, f.firing_ends_at, f.unloadable_at, f.cooling_at, f.unloaded_at, f.underfilled_alert_sent_at, f.requests_close_handled_at, f.missed_start_reminder_sent_at, f.missed_start_escalated_at, f.missed_unload_reminder_sent_at, f.missed_unload_escalated_at, f.day_reminder_sent_at, f.created_at, f.updated_at,
+SELECT f.id, f.kiln_id, f.proposed_by_user_id, f.managed_by_user_id, f.assigned_at, f.profile_id, f.firing_type, f.cone, f.title, f.notes, f.scheduled_date, f.status, f.announce, f.hold_reason, f.cancel_reason, f.decline_reason, f.proposer_description, f.proposer_share_pct, f.proposer_cone, f.proposer_clay_body, f.fullness_override_pct, f.requests_close_at, f.requests_closed_manually, f.firing_minutes, f.cooldown_minutes, f.started_at, f.firing_ends_at, f.unloadable_at, f.cooling_at, f.unloaded_at, f.underfilled_alert_sent_at, f.requests_close_handled_at, f.missed_start_reminder_sent_at, f.missed_start_escalated_at, f.missed_unload_reminder_sent_at, f.missed_unload_escalated_at, f.day_reminder_sent_at, f.unload_ready_sent_at, f.auto_completed_at, f.created_at, f.updated_at,
        COALESCE((SELECT sum(r.estimated_share_pct) FROM firing_requests r
                  WHERE r.firing_id = f.id AND r.status = 'approved'), 0)::int AS approved_share_pct,
        (SELECT count(*) FROM firing_requests r
@@ -87,6 +87,8 @@ func (q *Queries) ListPublicFirings(ctx context.Context, arg ListPublicFiringsPa
 			&i.Firing.MissedUnloadReminderSentAt,
 			&i.Firing.MissedUnloadEscalatedAt,
 			&i.Firing.DayReminderSentAt,
+			&i.Firing.UnloadReadySentAt,
+			&i.Firing.AutoCompletedAt,
 			&i.Firing.CreatedAt,
 			&i.Firing.UpdatedAt,
 			&i.ApprovedSharePct,

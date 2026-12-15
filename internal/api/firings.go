@@ -262,6 +262,7 @@ type firingDTO struct {
 	CoolingAt              *time.Time      `json:"cooling_at"`
 	UnloadedAt             *time.Time      `json:"unloaded_at"`
 	ReadyToUnload          bool            `json:"ready_to_unload"`
+	AutoCompletedAt        *time.Time      `json:"auto_completed_at"` // completed by the system (D67)
 	CreatedAt              time.Time       `json:"created_at"`
 }
 
@@ -283,7 +284,7 @@ func (s *Server) toFiringDTO(f db.Firing, proposerName, ownerName string, approv
 		RequestsOpen: firing.RequestsOpen(window(f), s.now()),
 		ProfileID:    f.ProfileID, FiringMinutes: f.FiringMinutes, CooldownMinutes: f.CooldownMinutes,
 		StartedAt: f.StartedAt, FiringEndsAt: f.FiringEndsAt, UnloadableAt: f.UnloadableAt,
-		CoolingAt: f.CoolingAt, UnloadedAt: f.UnloadedAt,
+		CoolingAt: f.CoolingAt, UnloadedAt: f.UnloadedAt, AutoCompletedAt: f.AutoCompletedAt,
 		ReadyToUnload: firing.ReadyToUnload(f.Status, f.UnloadableAt, s.now()),
 		CreatedAt:     f.CreatedAt,
 	}

@@ -183,6 +183,15 @@ func (s *Server) handleCorrectTimestamp(w http.ResponseWriter, r *http.Request) 
 		}); err != nil {
 			return nil, err
 		}
+		// A later start pushes the ready-to-unload time back into the future:
+		// re-arm the "cooled, ready to unload" notice (D66) and the missed-unload
+		// reminder and escalation, which all count from that time.
+		armed := f.UnloadReadySentAt != nil || f.MissedUnloadReminderSentAt != nil || f.MissedUnloadEscalatedAt != nil
+		if armed && ts.UnloadableAt != nil && ts.UnloadableAt.After(s.now()) {
+			if err := q.ClearUnloadMarkers(ctx, f.ID); err != nil {
+				return nil, err
+			}
+		}
 		loc := s.studioLocation(ctx, q)
 		const layout = "Mon Jan 2, 3:04 PM"
 		note := fmt.Sprintf("Corrected %s time from %s to %s", fieldNames[in.Field],

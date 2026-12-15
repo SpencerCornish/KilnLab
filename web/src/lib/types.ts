@@ -82,6 +82,8 @@ export interface Firing {
   cooling_at: string | null
   unloaded_at: string | null
   ready_to_unload: boolean
+  /** Set when the system completed it because nobody marked it unloaded (D67). */
+  auto_completed_at: string | null
   created_at: string
 }
 
@@ -372,6 +374,7 @@ export interface Settings {
   escalation_grace_minutes: number
   day_reminder_hour: number
   public_page_days_ahead: number
+  auto_complete_hours: number
 }
 
 export interface AdminSettings {

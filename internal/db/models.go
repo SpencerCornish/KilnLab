@@ -496,6 +496,8 @@ type Firing struct {
 	MissedUnloadReminderSentAt *time.Time   `json:"missed_unload_reminder_sent_at"`
 	MissedUnloadEscalatedAt    *time.Time   `json:"missed_unload_escalated_at"`
 	DayReminderSentAt          *time.Time   `json:"day_reminder_sent_at"`
+	UnloadReadySentAt          *time.Time   `json:"unload_ready_sent_at"`
+	AutoCompletedAt            *time.Time   `json:"auto_completed_at"`
 	CreatedAt                  time.Time    `json:"created_at"`
 	UpdatedAt                  time.Time    `json:"updated_at"`
 }
@@ -621,6 +623,7 @@ type Setting struct {
 	EscalationGraceMinutes   int32     `json:"escalation_grace_minutes"`
 	DayReminderHour          int32     `json:"day_reminder_hour"`
 	PublicPageDaysAhead      int32     `json:"public_page_days_ahead"`
+	AutoCompleteHours        int32     `json:"auto_complete_hours"`
 	UpdatedAt                time.Time `json:"updated_at"`
 }
 

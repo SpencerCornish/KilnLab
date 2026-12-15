@@ -152,3 +152,13 @@ func DMProposalAccepted(f db.Firing, loc *time.Location, kmName string, announce
 func DMProposalDeclined(f db.Firing, loc *time.Location, reason, url string) string {
 	return fmt.Sprintf("Your proposal %s was declined: %s\n%s", Describe(f, loc), reason, url)
 }
+
+// ── End of firing (D66) ─────────────────────────────────────────────────────
+
+// ThreadUnloadReady is the thread reply once the estimated cooldown is over.
+func ThreadUnloadReady() string { return "🧊 Cooled — ready to unload" }
+
+// AlertUnloadReady tells the responsible kiln master(s) the kiln can be unloaded.
+func AlertUnloadReady(f db.Firing, loc *time.Location, url string) string {
+	return fmt.Sprintf("🧊 %s has cooled and is ready to unload.\n%s", Describe(f, loc), url)
+}

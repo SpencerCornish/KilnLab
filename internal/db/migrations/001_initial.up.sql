@@ -115,6 +115,9 @@ CREATE TABLE settings (
     escalation_grace_minutes    INTEGER     NOT NULL DEFAULT 120 CHECK (escalation_grace_minutes >= 0),
     day_reminder_hour           INTEGER     NOT NULL DEFAULT 8 CHECK (day_reminder_hour BETWEEN 0 AND 23),
     public_page_days_ahead      INTEGER     NOT NULL DEFAULT 30 CHECK (public_page_days_ahead > 0),
+    -- A never-unloaded firing completes itself at unloadable_at + missed-unload grace
+    -- + escalation grace + this many hours (D67), i.e. this long after the escalation is due.
+    auto_complete_hours         INTEGER     NOT NULL DEFAULT 24 CHECK (auto_complete_hours BETWEEN 1 AND 720),
     updated_at                  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
@@ -182,6 +185,8 @@ CREATE TABLE firings (
     missed_unload_reminder_sent_at TIMESTAMPTZ,
     missed_unload_escalated_at     TIMESTAMPTZ,
     day_reminder_sent_at           TIMESTAMPTZ,
+    unload_ready_sent_at           TIMESTAMPTZ, -- "cooled, ready to unload" notice sent (D66)
+    auto_completed_at              TIMESTAMPTZ, -- completed by the system, assumed unloaded (D67)
     created_at                     TIMESTAMPTZ   NOT NULL DEFAULT now(),
     updated_at                     TIMESTAMPTZ   NOT NULL DEFAULT now()
 );

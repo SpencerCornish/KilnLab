@@ -165,8 +165,8 @@ That needs `make db-reset`. Ask the owner before resetting the deployed instance
 | M5a | Drop after acceptance keeps it scheduled + announced, without an owner | ✅ | D63 (confirm) |
 | M5b | Day + next-day booking per kiln on propose / reschedule / release / join; show it in the propose form and on the calendar | ✅ | D64 |
 | M5c | Auto-join a matching `on_hold` firing (kiln + type + cone): move it to the new date, re-arm, scheduled, proposer → approved request, notify | ⬜ | D65 |
-| M5d | Cooled notice: thread reply + owner DM at `unloadable_at` | ⬜ | D66 |
-| M5d | Silent auto-complete after the escalation + `auto_complete_hours` (setting, default 24) | ⬜ | D67 |
+| M5d | Cooled notice: thread reply + owner DM at `unloadable_at` | ✅ | D66 |
+| M5d | Silent auto-complete after the escalation + `auto_complete_hours` (setting, default 24) | ✅ | D67 |
 
 ---
 
