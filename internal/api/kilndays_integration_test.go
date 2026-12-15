@@ -69,6 +69,7 @@ func TestKilnDays(t *testing.T) {
 	km.mustDo("POST", a+"/reschedule", map[string]any{"scheduled_date": at(6)}, http.StatusOK) // a: day 6
 
 	// Releasing onto a clashing day is refused; releasing in place is fine.
+	km.mustDo("POST", a+"/claim", nil, http.StatusOK) // proposals can't be held (D60)
 	km.mustDo("POST", a+"/hold", map[string]any{"reason": "elements"}, http.StatusOK)
 	km.mustDo("POST", a+"/release", map[string]any{"scheduled_date": at(9)}, http.StatusConflict)
 	km.mustDo("POST", a+"/release", map[string]any{"scheduled_date": at(6)}, http.StatusOK)
@@ -97,6 +98,7 @@ func TestKilnDays(t *testing.T) {
 	}
 
 	// A cancelled firing frees its days.
+	km.mustDo("POST", b+"/claim", nil, http.StatusOK) // proposals are declined, not cancelled (D60)
 	km.mustDo("POST", b+"/cancel", map[string]any{"reason": "nope"}, http.StatusOK)
 	c := idOf(propose(km, at(8), http.StatusCreated))
 
@@ -111,6 +113,11 @@ func TestKilnDays(t *testing.T) {
 	if booked, _ := opts["booked"].([]any); len(booked) != 3 {
 		t.Fatalf("cancelled and completed firings should not be booked: %v", booked)
 	}
+
+	// A declined proposal frees its days too.
+	d := idOf(propose(alice, at(12), http.StatusCreated))
+	km.mustDo("POST", d+"/decline", map[string]any{"reason": "no"}, http.StatusOK)
+	propose(km, at(12), http.StatusCreated)
 }
 
 // Yesterday's firing is still cooling today, so the propose form hears about
