@@ -5,6 +5,7 @@ Read before starting work:
 2. [docs/DECISIONS.md](docs/DECISIONS.md): decisions made, plus the spec's open questions and the defaults in use.
 3. [KILN_APP_SPEC.md](KILN_APP_SPEC.md): the product spec (§ references point here).
 4. [README.md](README.md): setup, commands, Discord/Slack app config.
+5. [docs/WORKFLOWS.md](docs/WORKFLOWS.md): Mermaid diagrams of the current flows. Update them when a flow changes.
 
 `ARCHITECTURE.md` describes **BookLab** (the owner's other app, at `~/repos/booklab`), kept as reference only.
 

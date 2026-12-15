@@ -24,6 +24,8 @@ _2026-11-16 button sub-text: kiln-master controls and lifecycle steps now show a
 
 _2026-11-16 `/upcoming` calendar: a read-only month grid shows upcoming firings as status-coloured cone chips (hover or keyboard focus for title, type, status, and room left) and kiln blackout days hatched with their details on hover. It sits in a collapsible disclosure below the propose button. `/api/public/upcoming` now carries the in-window blackouts. Unit + integration tested; `make test`, `go vet` and `tsc` green (D58)._
 
+_2026-12-14 workflow diagrams: [WORKFLOWS.md](WORKFLOWS.md) maps the current build in Mermaid (page map, firing/ownership/request state machines, member/proposer/KM journeys, the kiln QR, notifications, jobs, permissions), traced from the code. It ends with 15 friction points to start the workflow-cleanup pass._
+
 
 ---
 
@@ -36,6 +38,7 @@ _2026-11-16 `/upcoming` calendar: a read-only month grid shows upcoming firings 
 | M2 — Status lifecycle & kiln QR | ✅ | Signed off 2026-11-11. Phone check of `/kiln` still to do |
 | M3 — Notifications | ✅ | Signed off 2026-11-11. Real bots still need owner tokens + channel IDs |
 | M4 — Jobs, public page, calendar, admin settings | ✅ | Signed off 2026-11-11 |
+| M5 — Workflow rework (D59–D67) | ⬜ | Planned 2026-12-14 from the owner's workflow review. Check in after each phase |
 | Stretch (§15) | ⬜ | Only after v1 and with owner's OK |
 
 The spec says to check in with the owner at the end of each milestone. Don't roll into the next one without that.
@@ -139,6 +142,31 @@ reschedule, cancel, close/reopen requests; unit tests for state machine, permiss
 | Printable QR codes (wheel + per kiln) | ✅ | `/admin/qr` (D41) |
 | **Phone check of `/upcoming`, `/admin/settings` and printed QR codes** | ⬜ | Needs staging for real QR scans |
 | End-to-end acceptance scenario (§14) as one automated test | ⬜ | Covered piecewise by the integration tests. A Hurl/Playwright run could follow after staging |
+
+---
+
+## M5 — Workflow rework
+
+The owner's target flow is: propose → KMs vet it → accept (claim) or decline → announce → requests → hold small
+firings until a matching proposal revives them → reminders → cooled notice → unload, with auto-complete if nobody
+marks it unloaded. It's built in four phases, in this order: a reshapes the lifecycle, b is independent, c depends
+on a + b, and d is independent. After each phase, update `docs/WORKFLOWS.md` and `docs/USER_STORIES.md`.
+The file-level plan, including how to run phases in parallel worktrees, is [plans/M5.md](plans/M5.md).
+
+**Schema:** changes go in the `001_initial` baseline (new `declined` status, job markers, `auto_complete_hours`).
+That needs `make db-reset`. Ask the owner before resetting the deployed instance (kiln.bozemanartlab.com).
+
+| Phase | Item | Status | Decision |
+|---|---|:-:|---|
+| M5a | Proposals are private until taken; DM every KM on proposal; no requests, public listing or channel post while `proposed` | ⬜ | D59 |
+| M5a | Take = accept + announce; skip the channel post if 100% full; full firings show as booked with no Request space | ⬜ | D59, D61 |
+| M5a | Decline a proposal with a required comment → `declined`, DM the proposer | ⬜ | D60 |
+| M5a | Auto-decline unclaimed proposals at the end of their day; DM the proposer | ⬜ | D62 |
+| M5a | Drop after acceptance keeps it scheduled + announced, without an owner | ⬜ | D63 (confirm) |
+| M5b | Day + next-day booking per kiln on propose / reschedule / release / join; show it in the propose form and on the calendar | ⬜ | D64 |
+| M5c | Auto-join a matching `on_hold` firing (kiln + type + cone): move it to the new date, re-arm, scheduled, proposer → approved request, notify | ⬜ | D65 |
+| M5d | Cooled notice: thread reply + owner DM at `unloadable_at` | ⬜ | D66 |
+| M5d | Silent auto-complete after the escalation + `auto_complete_hours` (setting, default 24) | ⬜ | D67 |
 
 ---
 

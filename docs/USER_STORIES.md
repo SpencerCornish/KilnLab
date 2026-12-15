@@ -5,6 +5,10 @@ a single clean baseline and `make db-reset` is the supported way to rebuild a lo
 database. Where behaviour differs from the original spec, the difference is called out
 at the end.
 
+For diagrams of the same flows (page map, state machines, per-role journeys, the
+kiln QR, notifications, jobs) and a list of friction points, see
+[WORKFLOWS.md](WORKFLOWS.md).
+
 ---
 
 ## The cast and the rules
