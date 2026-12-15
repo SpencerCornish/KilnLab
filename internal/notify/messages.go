@@ -128,3 +128,17 @@ func AlertMissedUnloadEscalation(f db.Firing, loc *time.Location, ownerName, url
 	}
 	return fmt.Sprintf("⏰ %s%s still hasn't been unloaded (run by %s).\n%s", Title(f), when, ownerName, url)
 }
+
+// ── Proposals (D59, D60, D62) ───────────────────────────────────────────────
+
+// AlertProposed tells every kiln master a new proposal is waiting for one of
+// them to accept or decline it. Nobody else hears about it yet.
+func AlertProposed(f db.Firing, loc *time.Location, proposer string, url string) string {
+	return fmt.Sprintf("🆕 %s proposed %s. Accept it to run it, or decline it with a reason.\n%s",
+		proposer, Describe(f, loc), url)
+}
+
+// DMProposalDeclined tells the proposer their proposal won't go ahead, and why.
+func DMProposalDeclined(f db.Firing, loc *time.Location, reason, url string) string {
+	return fmt.Sprintf("Your proposal %s was declined: %s\n%s", Describe(f, loc), reason, url)
+}

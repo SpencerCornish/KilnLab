@@ -59,16 +59,17 @@ func TestScheduledJobs(t *testing.T) {
 	drainOutbox(t, pool)
 	tick(0)
 
-	// Past the 12h cutoff: requests close, kiln masters hear it's under-filled and unconfirmed.
+	// Past the 12h cutoff: kiln masters hear the proposal still needs one of them.
+	// Requests never opened on it, so it's never called under-filled.
 	e.advance(cutoffAt.Add(time.Minute).Sub(e.now))
 	rows := tick(1)
 	if got := dmRecipients(rows); !slices.Equal(got, []int64{kimID}) {
-		t.Fatalf("under-filled DMs = %v", got)
+		t.Fatalf("needs-owner DMs = %v", got)
 	}
-	if txt := dmText(rows); !strings.Contains(txt, "only 30% full") || !strings.Contains(txt, "no one has taken it") {
-		t.Fatalf("under-filled text = %q", txt)
+	if txt := dmText(rows); !strings.Contains(txt, "no kiln master has taken it") || strings.Contains(txt, "only 30% full") {
+		t.Fatalf("needs-owner text = %q", txt)
 	}
-	if len(rows) != 3 { // + main message on both platforms ("Requests closed")
+	if len(rows) != 3 { // + main message on both platforms (the worker skips it while private)
 		t.Fatalf("rows = %+v", rows)
 	}
 	tick(0) // exactly once

@@ -17,7 +17,9 @@ SELECT * FROM firings WHERE id = $1;
 SELECT * FROM firings WHERE id = $1 FOR UPDATE;
 
 -- name: ListFiringSummaries :many
--- Active firings, plus finished/cancelled ones scheduled after `since`.
+-- Active firings, plus finished/cancelled/declined ones scheduled after `since`.
+-- Proposals are private (D59): a proposed firing shows only to its proposer and
+-- kiln masters, and a declined one only to its proposer.
 SELECT sqlc.embed(f),
        u.display_name AS proposer_name,
        COALESCE(o.display_name, '')::text AS owner_name,
@@ -33,7 +35,10 @@ SELECT sqlc.embed(f),
 FROM firings f
 JOIN users u ON u.id = f.proposed_by_user_id
 LEFT JOIN users o ON o.id = f.managed_by_user_id
-WHERE f.status NOT IN ('completed', 'cancelled') OR f.scheduled_date >= sqlc.arg(since)
+WHERE (f.status NOT IN ('completed', 'cancelled', 'declined') OR f.scheduled_date >= sqlc.arg(since))
+  AND (f.status NOT IN ('proposed', 'declined')
+       OR f.proposed_by_user_id = sqlc.arg(user_id)
+       OR (f.status = 'proposed' AND sqlc.arg(is_kiln_master)::bool))
 ORDER BY f.scheduled_date, f.id;
 
 -- name: ListFiringParticipants :many
@@ -55,7 +60,6 @@ ORDER BY firing_id, share_pct DESC, user_id;
 -- name: SetFiringStatus :one
 UPDATE firings
 SET status = sqlc.arg(status),
-    was_scheduled = sqlc.arg(was_scheduled),
     hold_reason = sqlc.narg(hold_reason),
     cancel_reason = sqlc.narg(cancel_reason),
     updated_at = now()
@@ -64,13 +68,14 @@ RETURNING *;
 
 -- name: ClaimFiring :one
 -- The caller must be a kiln master/admin and the firing must still be unclaimed.
--- Claiming a proposed firing schedules it; claiming an on-hold firing records
--- that it counts as scheduled for a later release.
+-- Claiming a proposed firing accepts it: it becomes scheduled and `announce` is
+-- set once (the caller passes false when it's already full). Otherwise only the
+-- owner changes.
 UPDATE firings
 SET managed_by_user_id = sqlc.arg(user_id),
     assigned_at = now(),
     status = CASE WHEN status = 'proposed' THEN 'scheduled'::firing_status ELSE status END,
-    was_scheduled = CASE WHEN status = 'on_hold' THEN true ELSE was_scheduled END,
+    announce = CASE WHEN status = 'proposed' THEN sqlc.arg(announce)::bool ELSE announce END,
     updated_at = now()
 WHERE id = sqlc.arg(id) AND managed_by_user_id IS NULL
 RETURNING *;
@@ -85,12 +90,11 @@ WHERE id = sqlc.arg(id)
 RETURNING *;
 
 -- name: UnclaimFiring :one
--- Drops responsibility. A scheduled firing goes back to proposed (needs a KM);
--- an on-hold firing stays on hold.
+-- Drops responsibility. The status is unchanged (D63): an accepted firing stays
+-- scheduled and announced, just without an owner.
 UPDATE firings
 SET managed_by_user_id = NULL,
     assigned_at = NULL,
-    status = CASE WHEN status = 'scheduled' THEN 'proposed'::firing_status ELSE status END,
     updated_at = now()
 WHERE id = sqlc.arg(id)
 RETURNING *;
@@ -268,9 +272,19 @@ JOIN users u ON u.id = f.proposed_by_user_id
 LEFT JOIN users o ON o.id = f.managed_by_user_id
 WHERE (sqlc.arg(kiln_id)::bigint = 0 OR f.kiln_id = sqlc.arg(kiln_id))
   AND (f.status IN ('firing', 'cooling')
-       OR (f.status IN ('proposed', 'on_hold', 'scheduled')
+       OR (f.status IN ('on_hold', 'scheduled')
            AND f.scheduled_date BETWEEN sqlc.arg(window_start) AND sqlc.arg(window_end)))
 ORDER BY f.scheduled_date, f.id;
 
 -- name: CountApprovedRequests :one
 SELECT count(*)::int FROM firing_requests WHERE firing_id = $1 AND status = 'approved';
+
+-- name: DeclineFiring :one
+-- Turns a proposal down (D60, D62). Only a proposed firing can be declined, so
+-- a concurrent claim or a second decline matches no row.
+UPDATE firings
+SET status = 'declined',
+    decline_reason = sqlc.arg(reason),
+    updated_at = now()
+WHERE id = sqlc.arg(id) AND status = 'proposed'
+RETURNING *;

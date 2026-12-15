@@ -51,13 +51,14 @@ type Result struct {
 	MissedUnloadEscalation bool
 	DayReminder            bool // DM responsible KMs: the firing is today
 	AutoCooling            bool // firing → cooling at the profile's firing end
+	AutoDecline            bool // proposed and its day is over: decline it (D62)
 }
 
 // Any reports whether anything is due.
 func (r Result) Any() bool {
 	return r.CloseRequests || r.Underfilled || r.NeedsOwner || r.MissedStart ||
 		r.MissedStartEscalation || r.MissedUnload || r.MissedUnloadEscalation ||
-		r.DayReminder || r.AutoCooling
+		r.DayReminder || r.AutoCooling || r.AutoDecline
 }
 
 var (
@@ -71,13 +72,22 @@ var (
 func Due(s Snapshot, r Rules, now time.Time) Result {
 	var out Result
 
+	// An unclaimed proposal expires at the end of its day (D62). Nothing else
+	// is worth sending about it then. Declining moves it out of proposed, so
+	// this runs once.
+	if s.Status == firing.Proposed && !now.Before(s.DayEnd) {
+		return Result{AutoDecline: true}
+	}
+
 	closed := s.ClosedManually || !now.Before(s.RequestsCloseAt)
 	if slices.Contains(requestsStatuses, s.Status) && closed && s.CloseHandledAt == nil {
 		out.CloseRequests = true
 		// A firing created after its own cutoff (a kiln master scheduling at
 		// short notice) was never open for requests; don't alert about it.
 		if s.CreatedAt.Before(s.RequestsCloseAt) || s.ClosedManually {
-			out.Underfilled = s.FullnessPct < r.UnderfilledPct
+			// Requests never opened on a proposal, so being under-filled
+			// means nothing yet; it only needs a kiln master.
+			out.Underfilled = s.Status != firing.Proposed && s.FullnessPct < r.UnderfilledPct
 			out.NeedsOwner = !s.HasOwner
 		}
 	}
@@ -112,5 +122,6 @@ func Due(s Snapshot, r Rules, now time.Time) Result {
 	if s.Status == firing.Firing && s.FiringEndsAt != nil && !now.Before(*s.FiringEndsAt) {
 		out.AutoCooling = true
 	}
+
 	return out
 }

@@ -9,7 +9,9 @@ import (
 
 // ── Requests window (§6) ────────────────────────────────────────────────────
 
-var requestsOpenStatuses = []Status{Proposed, OnHold, Scheduled}
+// Proposals are private until accepted (D59), so requests never open while
+// proposed.
+var requestsOpenStatuses = []Status{OnHold, Scheduled}
 
 // RequestsCloseAt = the scheduled day's start − cutoff (see DayStart).
 func RequestsCloseAt(start time.Time, cutoffHours int32) time.Time {
@@ -21,13 +23,18 @@ type Window struct {
 	Status         Status
 	CloseAt        time.Time
 	ClosedManually bool
+	Announce       bool // set when a kiln master accepted it and it wasn't full (D61)
 }
 
-// RequestsOpen: status ∈ {proposed, on_hold, scheduled} and now < close_at and
+// RequestsOpen: status ∈ {on_hold, scheduled}, announced, now < close_at and
 // not closed manually. Also gates editing/withdrawing your own request.
 func RequestsOpen(w Window, now time.Time) bool {
-	return slices.Contains(requestsOpenStatuses, w.Status) && now.Before(w.CloseAt) && !w.ClosedManually
+	return slices.Contains(requestsOpenStatuses, w.Status) && w.Announce && now.Before(w.CloseAt) && !w.ClosedManually
 }
+
+// AnnounceOnAccept is the announce flag a proposal gets when a kiln master
+// accepts it: a firing that's already full isn't announced (D61).
+func AnnounceOnAccept(displayFullnessPct int) bool { return displayFullnessPct < 100 }
 
 // ReopenCloseAt is the close time to use when a kiln master reopens requests.
 // Reopening after the automatic cutoff keeps requests open until the start.

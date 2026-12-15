@@ -7,7 +7,9 @@ CREATE TYPE community AS ENUM ('artlab', 'bms');
 CREATE TYPE auth_provider AS ENUM ('discord', 'slack');
 
 CREATE TYPE firing_status AS ENUM (
-    'proposed', 'scheduled', 'on_hold', 'firing', 'cooling', 'completed', 'cancelled'
+    'proposed', 'scheduled', 'on_hold', 'firing', 'cooling', 'completed', 'cancelled',
+    -- A kiln master (or the expiry job) turned a proposal down. Terminal.
+    'declined'
 );
 
 CREATE TYPE request_status AS ENUM ('pending', 'approved', 'declined', 'withdrawn');
@@ -151,10 +153,13 @@ CREATE TABLE firings (
     notes                          TEXT          NOT NULL DEFAULT '',
     scheduled_date                 DATE          NOT NULL, -- the day; no start time is promised
     status                         firing_status NOT NULL DEFAULT 'proposed',
-    -- Set when a firing is held, so release can return to scheduled if it had been.
-    was_scheduled                  BOOLEAN       NOT NULL DEFAULT false,
+    -- Set once, when a kiln master accepts the proposal: true unless it was
+    -- already full. Only announced firings get a channel card and take requests.
+    announce                       BOOLEAN       NOT NULL DEFAULT false,
     hold_reason                    TEXT,
     cancel_reason                  TEXT,
+    decline_reason                 TEXT, -- sent to the proposer only
+    CHECK (status <> 'declined' OR decline_reason IS NOT NULL),
     proposer_description           TEXT          NOT NULL,
     proposer_share_pct             INTEGER       NOT NULL CHECK (proposer_share_pct BETWEEN 1 AND 100),
     proposer_cone                  TEXT          NOT NULL,

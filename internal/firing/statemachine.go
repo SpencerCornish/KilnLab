@@ -23,17 +23,19 @@ const (
 	Cooling   = db.FiringStatusCooling
 	Completed = db.FiringStatusCompleted
 	Cancelled = db.FiringStatusCancelled
+	Declined  = db.FiringStatusDeclined
 )
 
 // AllStatuses in display order.
 var AllStatuses = []Status{
-	Proposed, Scheduled, OnHold, Firing, Cooling, Completed, Cancelled,
+	Proposed, Scheduled, OnHold, Firing, Cooling, Completed, Cancelled, Declined,
 }
 
 var (
 	reschedulable = []Status{Proposed, OnHold, Scheduled}
-	holdable      = []Status{Proposed, Scheduled}
-	cancellable   = []Status{Proposed, OnHold, Scheduled}
+	// A proposal is declined, not held or cancelled (D60).
+	holdable    = []Status{Scheduled}
+	cancellable = []Status{OnHold, Scheduled}
 	// Before the kiln starts, requests can still be approved/declined.
 	decidable = []Status{Proposed, OnHold, Scheduled}
 	// Anyone signed in may unload their work. Start is kiln-master only.
@@ -54,8 +56,7 @@ type Actor struct {
 
 // State is the part of a firing the state machine needs.
 type State struct {
-	Status       Status
-	WasScheduled bool
+	Status Status
 }
 
 func invalid(from Status, what string) error {
@@ -69,9 +70,9 @@ func requireManager(a Actor) error {
 	return nil
 }
 
-// Claim: a kiln master takes responsibility. Proposed becomes scheduled; an
-// on-hold firing stays on hold; a scheduled/firing/cooling firing just gets an
-// owner (legacy or takeover).
+// Claim: a kiln master takes responsibility. Taking a proposed firing accepts
+// it (D59): it becomes scheduled. Any other live firing just gets an owner
+// (after a drop, or a takeover).
 func Claim(s State, a Actor) (Status, error) {
 	if err := requireManager(a); err != nil {
 		return "", err
@@ -86,23 +87,30 @@ func Claim(s State, a Actor) (Status, error) {
 	}
 }
 
-// Unclaim: the owner drops responsibility before the kiln starts. A scheduled
-// firing returns to proposed; an on-hold firing stays on hold.
+// Unclaim: the owner drops responsibility before the kiln starts. The status
+// doesn't change (D63): an accepted firing stays accepted and announced. A
+// proposal has no owner, so there's nothing to drop.
 func Unclaim(s State) (Status, error) {
 	switch s.Status {
-	case Proposed:
-		return Proposed, nil
-	case Scheduled:
-		return Proposed, nil
-	case OnHold:
-		return OnHold, nil
+	case Scheduled, OnHold:
+		return s.Status, nil
 	default:
 		return "", invalid(s.Status, "unclaim")
 	}
 }
 
-// Hold: proposed/scheduled → on_hold. The caller records WasScheduled so
-// Release can return to the right place.
+// Decline: a kiln master turns a proposal down (D60). Terminal.
+func Decline(s State, a Actor) (Status, error) {
+	if err := requireManager(a); err != nil {
+		return "", err
+	}
+	if s.Status != Proposed {
+		return "", invalid(s.Status, "decline")
+	}
+	return Declined, nil
+}
+
+// Hold: scheduled → on_hold.
 func Hold(s State, a Actor) (Status, error) {
 	if err := requireManager(a); err != nil {
 		return "", err
@@ -113,8 +121,8 @@ func Hold(s State, a Actor) (Status, error) {
 	return OnHold, nil
 }
 
-// Release: on_hold → proposed, or → scheduled if it was scheduled before the
-// hold.
+// Release: on_hold → scheduled. Only an accepted firing can be held, so it
+// always goes back to scheduled.
 func Release(s State, a Actor) (Status, error) {
 	if err := requireManager(a); err != nil {
 		return "", err
@@ -122,13 +130,10 @@ func Release(s State, a Actor) (Status, error) {
 	if s.Status != OnHold {
 		return "", invalid(s.Status, "release")
 	}
-	if s.WasScheduled {
-		return Scheduled, nil
-	}
-	return Proposed, nil
+	return Scheduled, nil
 }
 
-// Cancel: from any pre-firing status → cancelled.
+// Cancel: scheduled/on_hold → cancelled. A proposal is declined instead.
 func Cancel(s State, a Actor) (Status, error) {
 	if err := requireManager(a); err != nil {
 		return "", err
@@ -155,7 +160,7 @@ func CanDecideRequests(s Status) bool { return slices.Contains(decidable, s) }
 
 // IsActive reports whether management edits that don't change the status
 // (fullness override, requests window) are still possible.
-func IsActive(s Status) bool { return s != Completed && s != Cancelled }
+func IsActive(s Status) bool { return s != Completed && s != Cancelled && s != Declined }
 
 // Advance moves a firing forward along the lifecycle.
 //   - Scheduled → Firing: only kiln masters/admins.
@@ -190,6 +195,8 @@ func Label(s Status) string {
 		return "on hold"
 	case Scheduled:
 		return "scheduled"
+	case Declined:
+		return "declined"
 	default:
 		return string(s)
 	}

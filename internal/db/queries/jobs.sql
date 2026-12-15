@@ -16,6 +16,7 @@ WHERE (status IN ('proposed', 'on_hold', 'scheduled') AND requests_close_handled
    OR (status IN ('proposed', 'on_hold', 'scheduled') AND day_reminder_sent_at IS NULL
        AND scheduled_date <= sqlc.arg(today))
    OR (status = 'firing' AND firing_ends_at IS NOT NULL AND firing_ends_at <= sqlc.arg(now))
+   OR (status = 'proposed' AND scheduled_date <= sqlc.arg(today))
 ORDER BY id;
 
 -- name: MarkJobsDone :one

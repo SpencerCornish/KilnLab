@@ -81,9 +81,17 @@ func TestActionsEnqueueNotifications(t *testing.T) {
 
 	d := alice.mustDo("POST", "/api/firings", firingBody("glaze", "6", dayOf(e.now.Add(72*time.Hour)), "mugs", 30), http.StatusCreated)
 	base := fmt.Sprintf("/api/firings/%d", int64(jget(d, "firing", "id").(float64)))
+	// A proposal is private (D59): no channel card, a DM to every kiln master.
 	rows := drainOutbox(t, pool)
-	if len(rows) != 2 || rows[0].kind != "channel_upsert" { // one main message per platform
+	if len(rows) != 1 || rows[0].kind != "dm" || rows[0].userID != kimID || !strings.Contains(rows[0].text, "Alice proposed") {
 		t.Fatalf("on create: %+v", rows)
+	}
+
+	// Accepting it refreshes the main message (one per platform).
+	km.mustDo("POST", base+"/claim", nil, http.StatusOK)
+	rows = drainOutbox(t, pool)
+	if len(rows) != 2 || rows[0].kind != "channel_upsert" {
+		t.Fatalf("on accept: %+v", rows)
 	}
 
 	// A new request refreshes the main message and DMs every kiln master.
@@ -130,7 +138,6 @@ func TestActionsEnqueueNotifications(t *testing.T) {
 
 	// Decline Carol, then run the firing: start → thread; ready → DMs only to approved + proposer.
 	km.mustDo("POST", fmt.Sprintf("%s/requests/%d/decide", base, carolReq), map[string]any{"decision": "decline"}, http.StatusOK)
-	km.mustDo("POST", base+"/claim", nil, http.StatusOK)
 	drainOutbox(t, pool)
 	km.mustDo("POST", base+"/status", map[string]any{"to": "firing"}, http.StatusOK)
 	if th := threadOf(drainOutbox(t, pool)); th == "" {
@@ -145,6 +152,7 @@ func TestActionsEnqueueNotifications(t *testing.T) {
 	// The actor isn't DMed: Alice (proposer) cancelling isn't possible, so check a KM-proposed firing.
 	d = km.mustDo("POST", "/api/firings", firingBody("bisque", "04", dayOf(e.now.Add(72*time.Hour)), "x", 10), http.StatusCreated)
 	base2 := fmt.Sprintf("/api/firings/%d", int64(jget(d, "firing", "id").(float64)))
+	km.mustDo("POST", base2+"/claim", nil, http.StatusOK)
 	bob.mustDo("POST", base2+"/requests", map[string]any{"description": "y", "share_pct": 10, "cone": "04"}, http.StatusOK)
 	drainOutbox(t, pool)
 	km.mustDo("POST", base2+"/cancel", map[string]any{"reason": "kiln broken"}, http.StatusOK)

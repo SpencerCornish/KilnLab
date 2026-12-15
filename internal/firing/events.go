@@ -23,3 +23,11 @@ const (
 // EventAlertSent records a kiln-master alert or reminder from the scheduled
 // jobs (source = system); the note says which.
 const EventAlertSent = "alert_sent"
+
+// EventDeclined records a proposal being turned down (by a kiln master, or by
+// the expiry job with source = system). The reason goes only to the proposer.
+const EventDeclined = "declined"
+
+// AutoDeclineReason is what the proposer is told when no kiln master took or
+// declined their proposal by the end of its day (D62).
+const AutoDeclineReason = "No kiln master took this firing in time"

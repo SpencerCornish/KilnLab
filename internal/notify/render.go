@@ -64,7 +64,7 @@ func FiringURL(baseURL string, id int64) string {
 var statusColors = map[db.FiringStatus]int{
 	firing.Proposed: 0x0284c7, firing.Scheduled: 0x15803d, firing.OnHold: 0xd97706,
 	firing.Firing: 0xdc2626, firing.Cooling: 0x2563eb, firing.Completed: 0x0d9488,
-	firing.Cancelled: 0xa8a29e,
+	firing.Cancelled: 0xa8a29e, firing.Declined: 0x78716c,
 }
 
 // RenderCard builds the main message (§11 "Main message content").
@@ -138,7 +138,7 @@ func RenderCard(in CardInput) Card {
 		c.Lines = append(c.Lines, "Needs a kiln master")
 	}
 
-	if firing.RequestsOpen(firing.Window{Status: f.Status, CloseAt: f.RequestsCloseAt, ClosedManually: f.RequestsClosedManually}, in.Now) {
+	if firing.RequestsOpen(firing.Window{Status: f.Status, CloseAt: f.RequestsCloseAt, ClosedManually: f.RequestsClosedManually, Announce: f.Announce}, in.Now) {
 		c.Lines = append(c.Lines, "Requests close "+f.RequestsCloseAt.In(loc).Format(whenLayout))
 	} else if f.Status == firing.Proposed || f.Status == firing.OnHold || f.Status == firing.Scheduled {
 		c.Lines = append(c.Lines, "Requests closed")

@@ -1,6 +1,8 @@
 // Command seed fills the dev database with sample users and firings in
 // various states. Users match the dev login form, so you can sign in as any
-// of them by name: Kim (kiln master), Sam, Alice, Bob (BMS), Carol.
+// of them by name: Kim (kiln master), Sam, Alice, Bob (BMS), Carol. Sam's
+// cone 6 proposal is waiting for Kim to accept it, and Carol's cone 10 one was
+// declined; only they (and Kim) can see those.
 //
 //	make seed           # refuses if firings already exist
 //	go run ./cmd/seed -force
@@ -68,9 +70,10 @@ type seedFiring struct {
 	share      int32
 	desc       string
 	status     db.FiringStatus
-	owner      string // empty = unclaimed
+	owner      string // the KM who accepted it; empty = unclaimed (only for proposed/declined)
 	holdReason string
 	cancel     string
+	decline    string        // declined proposals: the reason sent to the proposer
 	startedAgo time.Duration // 0 = not started
 	requests   []seedRequest
 }
@@ -91,7 +94,7 @@ var firings = []seedFiring{
 	},
 	{
 		proposer: "Alice", profile: "Cone 6 Glaze — standard", in: 4 * 24 * time.Hour, share: 30, desc: "4 mugs, 2 medium bowls",
-		status: firing.Proposed,
+		status: firing.Scheduled, owner: "Kim",
 		requests: []seedRequest{
 			{"Bob", 25, "6", true, "A planter and 3 cups", db.RequestStatusPending},
 			{"Carol", 20, "5", true, "Small vases", db.RequestStatusPending}, // cone mismatch
@@ -99,15 +102,26 @@ var firings = []seedFiring{
 	},
 	{
 		proposer: "Bob", profile: "Cone 10 Glaze — slow", in: 6 * 24 * time.Hour, share: 15, desc: "Test tiles",
-		status: firing.OnHold, holdReason: "Not enough cone 10 work yet",
+		status: firing.OnHold, owner: "Kim", holdReason: "Not enough cone 10 work yet",
 	},
 	{
 		proposer: "Carol", profile: "Cone 6 Glaze — standard", in: 30 * time.Hour, share: 20, desc: "Bowls",
-		status: firing.Cancelled, cancel: "Kiln element being replaced",
+		status: firing.Cancelled, owner: "Kim", cancel: "Kiln element being replaced",
 	},
+	// Private: waiting for a kiln master to accept it (only Sam and Kim see it).
 	{
 		proposer: "Sam", profile: "Cone 6 Glaze — standard", in: 10 * 24 * time.Hour, share: 50, desc: "Dinnerware set",
 		status: firing.Proposed,
+	},
+	// Declined: only Carol (and Kim) see it, with the reason.
+	{
+		proposer: "Carol", profile: "Cone 10 Glaze — slow", in: 3 * 24 * time.Hour, share: 25, desc: "Two large platters",
+		status: firing.Declined, owner: "Kim", decline: "The cone 10 shelves are out for repair until next month",
+	},
+	// Full when accepted: booked on /upcoming as "Full", never announced, no requests.
+	{
+		proposer: "Sam", profile: "Cone 06 Bisque — fast", in: 8 * 24 * time.Hour, share: 100, desc: "A whole load of class greenware",
+		status: firing.Scheduled, owner: "Kim",
 	},
 }
 
@@ -263,8 +277,43 @@ func seedOne(ctx context.Context, q *db.Queries, ids map[string]int64, profiles 
 		return err
 	}
 
+	// Proposals are private until a kiln master accepts (claims) or declines
+	// them, so that comes first; requests only open on announced firings.
+	at := created.Add(time.Hour)
+	switch {
+	case sf.status == firing.Declined:
+		declined := firing.Declined
+		if f, err = q.DeclineFiring(ctx, db.DeclineFiringParams{ID: f.ID, Reason: &sf.decline}); err != nil {
+			return err
+		}
+		return event(sf.owner, firing.EventDeclined, &proposed, &declined, sf.decline, at)
+	case sf.status == firing.Proposed:
+		if len(sf.requests) > 0 || sf.owner != "" {
+			return fmt.Errorf("a proposed firing can't have requests or an owner")
+		}
+		return nil
+	case sf.owner == "":
+		return fmt.Errorf("%s firing needs the kiln master who accepted it", sf.status)
+	}
+	owner := ids[sf.owner]
+	announce := firing.AnnounceOnAccept(firing.ComputeFullness(sf.share, nil, nil).Display)
+	if f, err = q.ClaimFiring(ctx, db.ClaimFiringParams{ID: f.ID, UserID: &owner, Announce: announce}); err != nil {
+		return err
+	}
+	scheduled := firing.Scheduled
+	note := fmt.Sprintf("%s accepted and took this firing", sf.owner)
+	if !announce {
+		note += " (full, so it wasn't announced)"
+	}
+	if err := event(sf.owner, firing.EventClaimed, &proposed, &scheduled, note, at); err != nil {
+		return err
+	}
+	if !announce && len(sf.requests) > 0 {
+		return fmt.Errorf("a firing that wasn't announced can't have requests")
+	}
+
 	for i, r := range sf.requests {
-		at := created.Add(time.Duration(i+1) * time.Hour)
+		at := created.Add(time.Duration(i+2) * time.Hour)
 		var compat *string
 		if c := firing.Compatibility(profile.FiringType, profile.Cone, r.cone, r.glazed); c != "" {
 			compat = &c
@@ -291,38 +340,23 @@ func seedOne(ctx context.Context, q *db.Queries, ids map[string]int64, profiles 
 		}
 	}
 
-	at := created.Add(6 * time.Hour)
-	if sf.owner != "" {
-		owner := ids[sf.owner]
-		if _, err := q.ClaimFiring(ctx, db.ClaimFiringParams{ID: f.ID, UserID: &owner}); err != nil {
-			return err
-		}
-		if err := event(sf.owner, firing.EventClaimed, &proposed, nil, fmt.Sprintf("%s took this firing", sf.owner), at); err != nil {
-			return err
-		}
-		at = at.Add(time.Hour)
-	}
-
-	setStatus := func(to db.FiringStatus, wasScheduled bool, hold, cancel *string, note string) error {
+	at = created.Add(8 * time.Hour)
+	setStatus := func(to db.FiringStatus, hold, cancel *string, note string) error {
 		from := f.Status
 		var err error
-		f, err = q.SetFiringStatus(ctx, db.SetFiringStatusParams{ID: f.ID, Status: to, WasScheduled: wasScheduled, HoldReason: hold, CancelReason: cancel})
+		f, err = q.SetFiringStatus(ctx, db.SetFiringStatusParams{ID: f.ID, Status: to, HoldReason: hold, CancelReason: cancel})
 		if err != nil {
 			return err
 		}
 		return event("Kim", firing.EventStatusChange, &from, &to, note, at)
 	}
 	switch sf.status {
-	case firing.Scheduled, firing.Firing:
-		if sf.owner == "" {
-			return fmt.Errorf("%s firing needs an owner", sf.status)
-		}
 	case firing.OnHold:
-		if err := setStatus(firing.OnHold, false, &sf.holdReason, nil, sf.holdReason); err != nil {
+		if err := setStatus(firing.OnHold, &sf.holdReason, nil, sf.holdReason); err != nil {
 			return err
 		}
 	case firing.Cancelled:
-		if err := setStatus(firing.Cancelled, false, nil, &sf.cancel, sf.cancel); err != nil {
+		if err := setStatus(firing.Cancelled, nil, &sf.cancel, sf.cancel); err != nil {
 			return err
 		}
 	}

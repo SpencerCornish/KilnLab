@@ -241,6 +241,8 @@ type firingDTO struct {
 	Status                 db.FiringStatus `json:"status"`
 	HoldReason             *string         `json:"hold_reason"`
 	CancelReason           *string         `json:"cancel_reason"`
+	DeclineReason          *string         `json:"decline_reason"` // only the proposer and KMs can see a declined firing
+	Announce               bool            `json:"announce"`
 	Proposer               userRef         `json:"proposer"`
 	ManagedBy              *userRef        `json:"managed_by"`
 	ProposerDescription    string          `json:"proposer_description"`
@@ -271,6 +273,7 @@ func (s *Server) toFiringDTO(f db.Firing, proposerName, ownerName string, approv
 	return firingDTO{
 		ID: f.ID, KilnID: f.KilnID, Title: f.Title, FiringType: f.FiringType, Cone: f.Cone, Notes: f.Notes,
 		ScheduledDate: Day(f.ScheduledDate), Status: f.Status, HoldReason: f.HoldReason, CancelReason: f.CancelReason,
+		DeclineReason: f.DeclineReason, Announce: f.Announce,
 		Proposer:            userRef{f.ProposedByUserID, proposerName},
 		ManagedBy:           managed,
 		ProposerDescription: f.ProposerDescription, ProposerSharePct: f.ProposerSharePct,
@@ -287,7 +290,7 @@ func (s *Server) toFiringDTO(f db.Firing, proposerName, ownerName string, approv
 }
 
 func window(f db.Firing) firing.Window {
-	return firing.Window{Status: f.Status, CloseAt: f.RequestsCloseAt, ClosedManually: f.RequestsClosedManually}
+	return firing.Window{Status: f.Status, CloseAt: f.RequestsCloseAt, ClosedManually: f.RequestsClosedManually, Announce: f.Announce}
 }
 
 type firingSummaryDTO struct {
@@ -352,6 +355,7 @@ type firingPermsDTO struct {
 	Release       bool `json:"release"`
 	Reschedule    bool `json:"reschedule"`
 	Cancel        bool `json:"cancel"`
+	Decline       bool `json:"decline"`
 
 	// Lifecycle.
 	NextSteps         []db.FiringStatus `json:"next_steps"`     // buttons to offer, in order
@@ -373,6 +377,9 @@ func (s *Server) firingDetail(ctx context.Context, q *db.Queries, id int64, u *c
 	f, err := q.GetFiring(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	if !canSeeFiring(f, u) {
+		return nil, errNotFound
 	}
 	proposerName, err := q.GetUserName(ctx, f.ProposedByUserID)
 	if err != nil {
@@ -450,7 +457,7 @@ func (s *Server) firingDetail(ctx context.Context, q *db.Queries, id int64, u *c
 	}
 
 	actor := firing.Actor{Roles: u.Roles}
-	st := firing.State{Status: f.Status, WasScheduled: f.WasScheduled}
+	st := firing.State{Status: f.Status}
 	ok := func(_ firing.Status, err error) bool { return err == nil }
 	ownerMe := f.ManagedByUserID != nil && *f.ManagedByUserID == u.ID
 	preStart := slices.Contains([]db.FiringStatus{firing.Proposed, firing.OnHold, firing.Scheduled}, f.Status)
@@ -464,6 +471,7 @@ func (s *Server) firingDetail(ctx context.Context, q *db.Queries, id int64, u *c
 		Release:       ok(firing.Release(st, actor)),
 		Reschedule:    firing.Reschedule(st, actor) == nil,
 		Cancel:        ok(firing.Cancel(st, actor)),
+		Decline:       ok(firing.Decline(st, actor)),
 
 		NextSteps:         firing.NextSteps(st, actor),
 		BlockedReason:     firing.BlockedReason(st, actor),
@@ -579,7 +587,7 @@ const recentFinishedWindow = 3 * 24 * time.Hour
 func (s *Server) handleListFirings(w http.ResponseWriter, r *http.Request) {
 	u := userFromContext(r.Context())
 	rows, err := s.queries.ListFiringSummaries(r.Context(), db.ListFiringSummariesParams{
-		UserID: u.ID, Since: s.now().Add(-recentFinishedWindow),
+		UserID: u.ID, Since: s.now().Add(-recentFinishedWindow), IsKilnMaster: u.Roles.CanManageFirings(),
 	})
 	if err != nil {
 		s.fail(w, r, err)
@@ -735,7 +743,15 @@ func (s *Server) handleCreateFiring(w http.ResponseWriter, r *http.Request) {
 		if err := s.logEvent(ctx, q, f, u, firing.EventCreated, nil, &f.Status, nil); err != nil {
 			return err
 		}
-		return notify.Enqueue(ctx, q, s.notifyCfg, f.ID, u.ID, &notify.Batch{})
+		// A proposal is private until a kiln master accepts it (D59): no
+		// channel card, just a DM to every kiln master (the actor is skipped).
+		kms, err := q.ListKilnMasterIDs(ctx)
+		if err != nil {
+			return err
+		}
+		batch := notify.Batch{SkipChannel: true}
+		batch.DM(kms, notify.AlertProposed(f, loc, u.DisplayName, notify.FiringURL(s.cfg.AppBaseURL, f.ID)))
+		return notify.Enqueue(ctx, q, s.notifyCfg, f.ID, u.ID, &batch)
 	})
 	if err != nil {
 		s.fail(w, r, err)
@@ -756,4 +772,13 @@ func (s *Server) logEvent(ctx context.Context, q *db.Queries, f db.Firing, u *cu
 		FiringID: f.ID, ActorUserID: &u.ID, Type: typ, FromStatus: from, ToStatus: to,
 		OccurredAt: s.now(), Note: note, Source: db.EventSourceWeb,
 	})
+}
+
+// canSeeFiring: proposals are private until a kiln master accepts them (D59),
+// and a declined proposal stays between its proposer and the kiln masters.
+func canSeeFiring(f db.Firing, u *currentUser) bool {
+	if f.Status != firing.Proposed && f.Status != firing.Declined {
+		return true
+	}
+	return f.ProposedByUserID == u.ID || u.Roles.CanManageFirings()
 }
