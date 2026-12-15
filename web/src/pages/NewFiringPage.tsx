@@ -69,9 +69,21 @@ function ProposeForm({ options }: { options: Options }) {
   // Days other firings hold on this kiln: each books its day and the next to cool (D64).
   // A new firing books day and day+1, so it clashes when those overlap a booked range.
   const booked = options.booked.filter((b) => b.kiln_id === kilnId)
-  const clash = !!day && booked.some((b) => day <= b.end_date && shiftDay(day, 1) >= b.start_date)
 
+  const firingType = selected?.firing_type ?? customType
   const firingCone = selected?.cone ?? customCone
+  // A proposal joins the oldest on-hold firing with the same kiln, type and cone (D65).
+  // That firing moves to the new day, so its own booked days don't clash. Two live
+  // firings on a kiln never start on the same day, so its start date identifies it.
+  const waiting = options.waiting.find(
+    (w) => w.kiln_id === kilnId && w.firing_type.toLowerCase() === firingType.toLowerCase() && w.cone === firingCone,
+  )
+  const clash =
+    !!day &&
+    booked.some(
+      (b) => b.start_date !== waiting?.scheduled_date && day <= b.end_date && shiftDay(day, 1) >= b.start_date,
+    )
+
   const firingMinutes = selected?.firing_minutes ?? Math.round(Number(customFiringHours) * 60)
   const cooldownMinutes = selected?.cooldown_minutes ?? Math.round(Number(customCooldownHours) * 60)
 
@@ -101,7 +113,7 @@ function ProposeForm({ options }: { options: Options }) {
         clay_body: clayBody || null,
         save_profile: other && canSaveProfile && saveProfile,
       })
-      navigate(`/firings/${d.firing.id}`, { replace: true })
+      navigate(`/firings/${d.firing.id}`, { replace: true, state: d.joined ? { joined: true } : undefined })
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e))
       setBusy(false)
@@ -263,6 +275,12 @@ function ProposeForm({ options }: { options: Options }) {
         <Alert kind="warning">
           Another firing has this kiln then. Each firing needs its day and the next to cool, so leave a free day between
           firings. Pick another day.
+        </Alert>
+      )}
+
+      {waiting && (
+        <Alert kind="info">
+          A matching firing is waiting for more work. Your proposal will join it and move it to the day you pick.
         </Alert>
       )}
 
