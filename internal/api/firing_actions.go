@@ -416,6 +416,11 @@ func (s *Server) handleClaim(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return nil, err
 			}
+			if f.Status == firing.Proposed {
+				// Tell the proposer it's on (skipped if they accepted their own).
+				n.DM([]int64{f.ProposedByUserID}, notify.DMProposalAccepted(f, s.studioLocation(ctx, q), u.DisplayName,
+					announce, notify.FiringURL(s.cfg.AppBaseURL, f.ID)))
+			}
 		}
 		from, target := f.Status, to
 		if updated.Status != f.Status {

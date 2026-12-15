@@ -103,9 +103,26 @@ func TestProposalIsPrivateUntilAccepted(t *testing.T) {
 		t.Fatalf("proposal leaked to the public pages:\n%s\n%s", upcoming, ics)
 	}
 
-	// Accepting it makes it public.
+	// Accepting it makes it public, and the proposer is told it's on.
 	kim.mustDo("POST", base+"/claim", nil, http.StatusOK)
+	rows = drainOutbox(t, pool)
+	if got := dmRecipients(rows); !slices.Equal(got, []int64{userID(sam)}) {
+		t.Fatalf("accept DMs = %v, want only the proposer", got)
+	}
+	for _, r := range rows {
+		if r.kind == "dm" && !strings.Contains(r.text, "Kim accepted your proposal") {
+			t.Fatalf("accept DM = %q", r.text)
+		}
+	}
 	alice.mustDo("GET", base, nil, http.StatusOK)
+
+	// A kiln master who accepts their own proposal isn't DMed about it.
+	own := kim.mustDo("POST", "/api/firings", firingBody("bisque", "04", dayOf(e.now.Add(7*24*time.Hour)), "tiles", 20), http.StatusCreated)
+	drainOutbox(t, pool)
+	kim.mustDo("POST", fmt.Sprintf("/api/firings/%d/claim", int64(jget(own, "firing", "id").(float64))), nil, http.StatusOK)
+	if got := dmRecipients(drainOutbox(t, pool)); len(got) != 0 {
+		t.Fatalf("self-accept DMs = %v, want none", got)
+	}
 	upcoming, ics = publicBodies(t, e)
 	if !strings.Contains(upcoming, "Sams secret glaze") || !strings.Contains(ics, "Sams secret glaze") {
 		t.Fatalf("accepted firing missing from the public pages:\n%s\n%s", upcoming, ics)

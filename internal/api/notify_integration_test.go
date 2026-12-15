@@ -87,10 +87,12 @@ func TestActionsEnqueueNotifications(t *testing.T) {
 		t.Fatalf("on create: %+v", rows)
 	}
 
-	// Accepting it refreshes the main message (one per platform).
+	// Accepting it refreshes the main message (one per platform) and tells the
+	// proposer it's on.
 	km.mustDo("POST", base+"/claim", nil, http.StatusOK)
 	rows = drainOutbox(t, pool)
-	if len(rows) != 2 || rows[0].kind != "channel_upsert" {
+	if len(rows) != 3 || rows[0].kind != "channel_upsert" || rows[1].kind != "channel_upsert" ||
+		rows[2].kind != "dm" || rows[2].userID != aliceID || !strings.Contains(rows[2].text, "accepted your proposal") {
 		t.Fatalf("on accept: %+v", rows)
 	}
 
