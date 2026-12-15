@@ -44,6 +44,11 @@ SET status = 'completed',
 WHERE id = sqlc.arg(id)
 RETURNING *;
 
--- name: ClearUnloadReadySent :exec
--- Re-arms the "ready to unload" notice after a correction moves unloadable_at into the future.
-UPDATE firings SET unload_ready_sent_at = NULL WHERE id = $1;
+-- name: ClearUnloadMarkers :exec
+-- Re-arms the "ready to unload" notice and the missed-unload reminder and
+-- escalation after a correction moves unloadable_at into the future.
+UPDATE firings
+SET unload_ready_sent_at = NULL,
+    missed_unload_reminder_sent_at = NULL,
+    missed_unload_escalated_at = NULL
+WHERE id = $1;

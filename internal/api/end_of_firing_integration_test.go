@@ -218,3 +218,40 @@ func TestEndOfFiringCorrectionRearmsNotice(t *testing.T) {
 	drainOutbox(t, pool)
 	tick(0)
 }
+
+// The missed-unload reminder counts from the ready time too, so a correction
+// that moves the ready time into the future re-arms it as well.
+func TestEndOfFiringCorrectionRearmsMissedUnload(t *testing.T) {
+	e, pool, tick := endOfFiringSetup(t)
+	km := e.login("Kim", true)
+	kimID := meID(km)
+	base := startedFiring(t, e, pool, km, km, 60, 600) // ready to unload at t0+11h
+	t0 := e.now
+
+	e.advance(61 * time.Minute)
+	tick(1) // cooling
+	e.advance(t0.Add(11 * time.Hour).Sub(e.now))
+	tick(1) // ready notice
+	e.advance(t0.Add(14*time.Hour + time.Second).Sub(e.now))
+	if rows := tick(1); !strings.Contains(firstDMText(rows), "hasn't been unloaded yet") {
+		t.Fatalf("missed unload = %+v", rows)
+	}
+
+	// Started 4h later than recorded (cooling too): ready at t0+15h, an hour
+	// from now. Correcting cooling alone doesn't move the ready time.
+	km.mustDo("PUT", base+"/timestamps", map[string]any{"field": "cooling_at", "at": t0.Add(5 * time.Hour)}, http.StatusOK)
+	drainOutbox(t, pool)
+	tick(0)
+	km.mustDo("PUT", base+"/timestamps", map[string]any{"field": "started_at", "at": t0.Add(4 * time.Hour)}, http.StatusOK)
+	drainOutbox(t, pool)
+	tick(0)
+	e.advance(time.Hour)
+	if rows := tick(1); threadOf(rows) != "🧊 Cooled — ready to unload" {
+		t.Fatalf("re-armed ready notice = %+v", rows)
+	}
+	e.advance(3*time.Hour + time.Second)
+	rows := tick(1)
+	if !strings.Contains(firstDMText(rows), "hasn't been unloaded yet") || !slices.Equal(dmRecipients(rows), []int64{kimID}) {
+		t.Fatalf("re-armed missed unload = %+v", rows)
+	}
+}

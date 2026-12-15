@@ -75,13 +75,18 @@ func (q *Queries) AutoCompleteFiring(ctx context.Context, arg AutoCompleteFiring
 	return i, err
 }
 
-const clearUnloadReadySent = `-- name: ClearUnloadReadySent :exec
-UPDATE firings SET unload_ready_sent_at = NULL WHERE id = $1
+const clearUnloadMarkers = `-- name: ClearUnloadMarkers :exec
+UPDATE firings
+SET unload_ready_sent_at = NULL,
+    missed_unload_reminder_sent_at = NULL,
+    missed_unload_escalated_at = NULL
+WHERE id = $1
 `
 
-// Re-arms the "ready to unload" notice after a correction moves unloadable_at into the future.
-func (q *Queries) ClearUnloadReadySent(ctx context.Context, id int64) error {
-	_, err := q.db.Exec(ctx, clearUnloadReadySent, id)
+// Re-arms the "ready to unload" notice and the missed-unload reminder and
+// escalation after a correction moves unloadable_at into the future.
+func (q *Queries) ClearUnloadMarkers(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, clearUnloadMarkers, id)
 	return err
 }
 
