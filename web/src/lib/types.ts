@@ -29,6 +29,8 @@ export type FiringStatus =
   | 'cooling'
   | 'completed'
   | 'cancelled'
+  /** A kiln master (or the end-of-day expiry) turned the proposal down. Terminal. */
+  | 'declined'
 
 export type RequestStatus = 'pending' | 'approved' | 'declined' | 'withdrawn'
 
@@ -56,6 +58,10 @@ export interface Firing {
   status: FiringStatus
   hold_reason: string | null
   cancel_reason: string | null
+  /** Why the proposal was declined. Only the proposer and kiln masters see a declined firing. */
+  decline_reason: string | null
+  /** Set when a kiln master accepted it: false if it was already full, so it was never announced. */
+  announce: boolean
   proposer: UserRef
   /** The kiln master who took this firing, or null while it needs one. */
   managed_by: UserRef | null
@@ -134,6 +140,8 @@ export interface FiringPerms {
   release: boolean
   reschedule: boolean
   cancel: boolean
+  /** Kiln masters can decline a proposal with a reason. */
+  decline: boolean
   next_steps: FiringStatus[]
   blocked_reason: string
   backdate: boolean
@@ -312,6 +320,8 @@ export interface PublicFiring {
   room_left_pct: number
   requests_close_at: string
   requests_open: boolean
+  /** Full when a kiln master accepted it, so it's booked but takes no requests. */
+  full: boolean
   participant_count: number
   started_at: string | null
   unloadable_at: string | null

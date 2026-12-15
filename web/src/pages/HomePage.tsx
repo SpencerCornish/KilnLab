@@ -5,7 +5,7 @@ import { PageSpinner, useSession } from '../lib/session'
 import type { FiringSummary, Options } from '../lib/types'
 import { useLoad } from '../lib/useLoad'
 
-const DONE = new Set(['completed', 'cancelled'])
+const DONE = new Set(['completed', 'cancelled', 'declined'])
 
 export default function HomePage() {
   const { me, refresh } = useSession()
@@ -22,7 +22,11 @@ export default function HomePage() {
   const [firings, options] = data ?? [[], null]
   // The API returns firings soonest first; keep that order in one list. Finished
   // firings come oldest-first, so take the last few and show the newest on top.
-  const active = firings.filter((f) => !DONE.has(f.status))
+  // Kiln masters get the proposals waiting on them in their own list (D59);
+  // a member's own proposal stays in the main list.
+  const kilnMaster = me.roles.kiln_master || me.roles.admin
+  const waiting = kilnMaster ? firings.filter((f) => f.status === 'proposed') : []
+  const active = firings.filter((f) => !DONE.has(f.status) && !(kilnMaster && f.status === 'proposed'))
   const recent = firings.filter((f) => DONE.has(f.status)).slice(-3).reverse()
 
   return (
@@ -53,6 +57,7 @@ export default function HomePage() {
 
       {options && (
         <>
+          {waiting.length > 0 && <FiringList title="Waiting for a kiln master" firings={waiting} options={options} />}
           <FiringList title="Upcoming firings" empty="Nothing scheduled. Propose one!" firings={active} options={options} />
           {recent.length > 0 && <FiringList title="Recently finished" firings={recent} options={options} collapsed />}
         </>

@@ -133,7 +133,8 @@ export function KilnFiringPage() {
       </section>
 
       {claimError && <Alert kind="error">{claimError}</Alert>}
-      {!done && detail.can.claim && (
+      {/* Proposals are accepted from the firing page, not at the kiln. */}
+      {!done && detail.can.claim && f.status !== 'proposed' && (
         <button disabled={busy} onClick={() => void claim()} className="kc-key kc-key--block kc-key--fire kc-key--lg">
           {busy ? 'Taking…' : 'Take this firing'}
         </button>

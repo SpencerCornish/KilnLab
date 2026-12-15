@@ -120,6 +120,7 @@ export const firingActions = {
   reschedule: (id: number, scheduledDate: string, note: string | null) =>
     request<MutationResult>(`${f(id)}/reschedule`, json('POST', { scheduled_date: scheduledDate, note })),
   cancel: (id: number, reason: string) => request<MutationResult>(`${f(id)}/cancel`, json('POST', { reason })),
+  decline: (id: number, reason: string) => request<MutationResult>(`${f(id)}/decline`, json('POST', { reason })),
   setFullness: (id: number, pct: number | null) =>
     request<MutationResult>(`${f(id)}/fullness-override`, json('PUT', { override_pct: pct })),
   setRequestsClosed: (id: number, closed: boolean) =>
