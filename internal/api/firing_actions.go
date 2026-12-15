@@ -594,6 +594,17 @@ type rescheduleInput struct {
 // reschedule moves a firing to another day (and the automatic requests cutoff
 // with it). The start time isn't promised, so only the day is set.
 func (s *Server) reschedule(ctx context.Context, q *db.Queries, f db.Firing, u *currentUser, n *notify.Batch, day time.Time, note *string) error {
+	if err := s.moveDay(ctx, q, f, u, day, note); err != nil {
+		return err
+	}
+	n.ThreadReply(notify.ThreadRescheduled(day))
+	return s.dmParticipants(ctx, q, f, n, notify.DMRescheduled(f, day, notify.FiringURL(s.cfg.AppBaseURL, f.ID)))
+}
+
+// moveDay is reschedule without the notifications: it checks the new day,
+// moves the firing and its requests cutoff, re-arms the job markers and logs
+// the move. A join (D65) uses it and sends its own "back on" notices.
+func (s *Server) moveDay(ctx context.Context, q *db.Queries, f db.Firing, u *currentUser, day time.Time, note *string) error {
 	loc := s.studioLocation(ctx, q)
 	if !firing.DayEnd(day, loc).After(s.now()) {
 		return badRequest("that day has already passed")
@@ -617,11 +628,7 @@ func (s *Server) reschedule(ctx context.Context, q *db.Queries, f db.Firing, u *
 	if note != nil {
 		ev += ": " + *note
 	}
-	if err := s.logEvent(ctx, q, f, u, firing.EventRescheduled, nil, nil, &ev); err != nil {
-		return err
-	}
-	n.ThreadReply(notify.ThreadRescheduled(day))
-	return s.dmParticipants(ctx, q, f, n, notify.DMRescheduled(f, day, notify.FiringURL(s.cfg.AppBaseURL, f.ID)))
+	return s.logEvent(ctx, q, f, u, firing.EventRescheduled, nil, nil, &ev)
 }
 
 // handleRelease: on_hold → scheduled, optionally with a new day.

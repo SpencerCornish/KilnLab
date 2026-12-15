@@ -2,7 +2,8 @@
 // various states. Users match the dev login form, so you can sign in as any
 // of them by name: Kim (kiln master), Sam, Alice, Bob (BMS), Carol. Sam's
 // cone 6 proposal is waiting for Kim to accept it, and Carol's cone 10 one was
-// declined; only they (and Kim) can see those.
+// declined; only they (and Kim) can see those. Bob's cone 10 glaze is on hold
+// waiting for more work: a cone 10 glaze proposal from anyone else joins it.
 //
 //	make seed           # refuses if firings already exist
 //	go run ./cmd/seed -force

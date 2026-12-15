@@ -162,3 +162,22 @@ func ThreadUnloadReady() string { return "🧊 Cooled — ready to unload" }
 func AlertUnloadReady(f db.Firing, loc *time.Location, url string) string {
 	return fmt.Sprintf("🧊 %s has cooled and is ready to unload.\n%s", Describe(f, loc), url)
 }
+
+// ── Waiting firings (D65) ───────────────────────────────────────────────────
+
+// ThreadBackOn is the thread reply when a proposal joins a firing that was
+// on hold, and it's back on for its new day.
+func ThreadBackOn(day time.Time) string { return "🔥 Back on for " + firing.DayLabel(day) }
+
+// DMBackOn tells the people already in a held firing it's back on. f is the
+// firing after the join, on its new day.
+func DMBackOn(f db.Firing, url string) string {
+	return fmt.Sprintf("🔥 %s is back on for %s: more work joined it.\n%s", Title(f), firing.DayLabel(f.ScheduledDate), url)
+}
+
+// AlertJoined tells the owner (or every kiln master, if no one runs it) that
+// a proposal joined their held firing, which is now back on for its new day.
+func AlertJoined(f db.Firing, joiner string, share int32, url string) string {
+	return fmt.Sprintf("🔥 %s joined %s with %d%%, so it's back on for %s.\n%s",
+		joiner, Title(f), share, firing.DayLabel(f.ScheduledDate), url)
+}

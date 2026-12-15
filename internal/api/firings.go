@@ -515,6 +515,7 @@ type optionsDTO struct {
 	Profiles           []profileDTO  `json:"profiles"`
 	Blackouts          []blackoutDTO `json:"blackouts"` // dates each kiln can't take new firings
 	Booked             []bookedDTO   `json:"booked"`    // kiln days held by live firings (D64)
+	Waiting            []waitingDTO  `json:"waiting"`   // on-hold firings a proposal would join, oldest first (D65)
 }
 
 // handleOptions returns the settings the propose/request forms need.
@@ -552,6 +553,10 @@ func (s *Server) handleOptions(w http.ResponseWriter, r *http.Request) {
 		out.Blackouts = append(out.Blackouts, toBlackoutDTO(b))
 	}
 	if out.Booked, err = s.upcomingBooked(ctx, st.PublicPageDaysAhead); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if out.Waiting, err = s.waitingFor(ctx, userFromContext(ctx).ID); err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -665,6 +670,7 @@ func (s *Server) handleCreateFiring(w http.ResponseWriter, r *http.Request) {
 	}
 	u := userFromContext(r.Context())
 	var id int64
+	joined := false // the proposal joined a waiting firing (D65)
 	err := db.InTx(r.Context(), s.pool, func(q *db.Queries) error {
 		ctx := r.Context()
 		st, err := q.GetSettings(ctx)
@@ -707,7 +713,17 @@ func (s *Server) handleCreateFiring(w http.ResponseWriter, r *http.Request) {
 		if err := s.requireAvailable(ctx, q, kiln.ID, day); err != nil {
 			return err
 		}
-		if err := s.checkKilnFree(ctx, q, kiln.ID, day, 0); err != nil {
+		// A proposal joins the oldest matching waiting firing (D65). That
+		// firing is moving to this day, so its own old days don't block it.
+		held, joining, err := findWaiting(ctx, q, kiln.ID, snap, u.ID)
+		if err != nil {
+			return err
+		}
+		var excludeID int64
+		if joining {
+			excludeID = held.ID
+		}
+		if err := s.checkKilnFree(ctx, q, kiln.ID, day, excludeID); err != nil {
 			return err
 		}
 		start := firing.DayStart(day, loc)
@@ -737,6 +753,13 @@ func (s *Server) handleCreateFiring(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 			proposerCone = req.ProposerCone
+		}
+		if joining {
+			id, joined = held.ID, true
+			return s.joinWaiting(ctx, q, held, u, day, joinWork{
+				description: joinDescription(description, notes), share: req.SharePct,
+				cone: proposerCone, clayBody: clayBody,
+			})
 		}
 
 		f, err := q.CreateFiring(ctx, db.CreateFiringParams{
@@ -773,7 +796,14 @@ func (s *Server) handleCreateFiring(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, d)
+	writeJSON(w, http.StatusCreated, createFiringResponse{d, joined})
+}
+
+// createFiringResponse is the new (or joined) firing's detail. Joined is true
+// when the proposal joined a waiting firing instead of starting one (D65).
+type createFiringResponse struct {
+	*firingDetailDTO
+	Joined bool `json:"joined"`
 }
 
 // logEvent writes a firing_events row stamped now, from the web UI.
