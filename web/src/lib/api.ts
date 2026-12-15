@@ -12,6 +12,7 @@ import type {
   KilnView,
   NotificationLog,
   TimestampField,
+  CreatedFiring,
   FiringDetail,
   FiringSummary,
   Me,
@@ -99,7 +100,7 @@ const json = (method: string, body?: unknown): RequestInit => ({
 
 export const listFirings = () => request<FiringSummary[]>('/firings')
 export const getFiring = (id: number) => request<FiringDetail>(`/firings/${id}`)
-export const createFiring = (f: NewFiring) => request<FiringDetail>('/firings', json('POST', f))
+export const createFiring = (f: NewFiring) => request<CreatedFiring>('/firings', json('POST', f))
 
 const f = (id: number) => `/firings/${id}`
 export const firingActions = {

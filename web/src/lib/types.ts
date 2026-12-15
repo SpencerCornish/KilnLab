@@ -228,6 +228,22 @@ export interface Options {
   blackouts: Blackout[]
   /** Days live firings hold on each kiln (their day and the next, to cool). */
   booked: BookedDays[]
+  /** On-hold firings a new proposal would join, oldest first (D65). Ones you're already in are left out. */
+  waiting: WaitingFiring[]
+}
+
+/** An on-hold firing waiting for more work (D65). No id, title or names. */
+export interface WaitingFiring {
+  kiln_id: number
+  firing_type: string
+  cone: string
+  /** YYYY-MM-DD: its current (old) day. */
+  scheduled_date: string
+}
+
+/** What proposing returns: the new firing, or the waiting one it joined. */
+export interface CreatedFiring extends FiringDetail {
+  joined: boolean
 }
 
 /** A live firing's kiln days (D64). No id or title: proposals are private. */

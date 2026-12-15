@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router'
 import {
   Alert,
   ConeSelect,
@@ -46,6 +46,8 @@ export default function FiringPage() {
   const [warnings, setWarnings] = useState<string[]>([])
   const [actionError, setActionError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // Proposing joined a waiting firing instead of starting one (D65).
+  const joined = !!(useLocation().state as { joined?: boolean } | null)?.joined
 
   // "Request space" on the public page links here with ?request=1 (after login).
   const [params, setParams] = useSearchParams()
@@ -157,6 +159,11 @@ export default function FiringPage() {
         {f.status === 'declined' && f.decline_reason && <p className="kc-warning">Declined: {f.decline_reason}</p>}
       </section>
 
+      {joined && (
+        <Alert kind="info">
+          You've been added to a firing that was waiting for more work. It's back on for {formatDate(f.scheduled_date)}.
+        </Alert>
+      )}
       {warnings.length > 0 && (
         <Alert kind="warning">
           <ul className="space-y-1">
@@ -920,6 +927,8 @@ function describe(e: FiringEvent): string {
       return 'Dropped responsibility'
     case 'declined':
       return 'Declined the proposal'
+    case 'joined':
+      return 'Joined with their proposal'
     case 'profile_changed':
       return 'Changed the firing profile'
     case 'status_change':
