@@ -252,8 +252,10 @@ Run by Kim
    more work".
 
 "Matching" means an on-hold firing on the same kiln, with the same firing type and cone. If
-several match, the oldest wins. Someone already in the waiting firing gets a normal private
-proposal instead.
+several match, the oldest wins. Waiting firings the proposer is already in (as proposer, or
+with a live request) are skipped; with no other match, they get a normal private proposal.
+The join can push fullness past 100%; the owner sees the share in their DM and can still
+decline the request before START. Proposal notes are added to the request's description.
 
 ---
 
