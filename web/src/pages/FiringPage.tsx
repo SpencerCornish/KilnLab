@@ -147,7 +147,7 @@ export default function FiringPage() {
           <p className="kc-data kc-muted">
             Started {formatWhen(f.started_at, tz)}
             {f.unloaded_at
-              ? ` · unloaded ${formatWhen(f.unloaded_at, tz)}`
+              ? ` · ${f.auto_completed_at ? 'assumed unloaded' : 'unloaded'} ${formatWhen(f.unloaded_at, tz)}`
               : f.unloadable_at && ` · ready to unload ${formatWhen(f.unloadable_at, tz)}`}
           </p>
         )}
