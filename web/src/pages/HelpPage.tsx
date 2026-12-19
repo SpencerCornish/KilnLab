@@ -1,19 +1,13 @@
-import { useEffect, useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useLocation } from 'react-router'
 import { Alert, StatusBadge } from '../components/firing'
 import { Copy } from '../copy/Copy'
-import { faq, glossary, intro, sections, startByCommunity, statusGuide } from '../copy/help'
+import { chapters, faq, glossary, intro, sections, startByCommunity, statusGuide, type Chapter } from '../copy/help'
 import type { CopyVars } from '../copy/format'
 import { HELP, type HelpKey } from '../help/anchors'
 import { getRules } from '../lib/api'
 import { PageSpinner, useSession } from '../lib/session'
 import { useLoad } from '../lib/useLoad'
-
-const MEMBER_KEYS: HelpKey[] = [
-  'start', 'dms', 'request', 'share', 'approval', 'propose', 'private', 'kilnDays', 'waiting', 'full',
-  'kiln', 'unload', 'notifications', 'glossary', 'statuses', 'faq',
-]
-const KM_KEYS: HelpKey[] = ['km', 'kmOwner', 'kmRequests', 'kmStart', 'kmFix', 'kmHold']
 
 /** Public help page: every word comes from copy/help.ts, with the studio's current rules filled in. */
 export default function HelpPage() {
@@ -44,12 +38,14 @@ export default function HelpPage() {
 
   const isKM = !!me && (me.roles.kiln_master || me.roles.admin)
   const isAdmin = !!me?.roles.admin
+  const forReader = (c: Chapter) => !c.audience || (c.audience === 'km' ? isKM : isAdmin)
 
-  const body = (key: HelpKey) => {
+  // One section inside a chapter. A chapter with a single section uses the chapter title instead of repeating it.
+  const section = (key: HelpKey, solo: boolean) => {
     const s = sections[key]
     return (
-      <section key={key} id={HELP[key]} className="kc-plate scroll-mt-20 space-y-3 p-4">
-        <h2 className="kc-title">{s.title}</h2>
+      <section key={key} id={HELP[key]} className="scroll-mt-20 space-y-3">
+        {!solo && <h3 className="kc-title kc-title--sm">{s.title}</h3>}
         <Copy text={s.body} vars={vars} />
         {key === 'start' && <Communities signedIn={me?.community} vars={vars} />}
         {key === 'glossary' && (
@@ -75,16 +71,45 @@ export default function HelpPage() {
           </ul>
         )}
         {key === 'faq' && (
-          <div className="space-y-2">
+          <div>
             {faq.map((f) => (
-              <details key={f.q} className="kc-plate p-3">
-                <summary className="min-h-12 cursor-pointer py-2 font-semibold">{f.q}</summary>
-                <Copy text={f.a} vars={vars} className="space-y-3 pt-2" />
+              <details key={f.q} className="border-t border-[var(--rule)] last:border-b">
+                <summary className="flex min-h-12 cursor-pointer items-center py-2 font-semibold">{f.q}</summary>
+                <Copy text={f.a} vars={vars} className="space-y-3 pb-3" />
               </details>
             ))}
           </div>
         )}
       </section>
+    )
+  }
+
+  const chapter = (c: Chapter) => {
+    const solo = c.sections.length === 1
+    const inner = (
+      <div className="space-y-5">
+        {c.sections.map((k, i) => (
+          <div key={k} className="space-y-5">
+            {i > 0 && <hr className="kc-rule" />}
+            {section(k, solo)}
+          </div>
+        ))}
+      </div>
+    )
+    if (c.audience) {
+      // Collapsed for people it isn't for; key remounts it when the role arrives so the default applies.
+      return (
+        <details key={`${c.id}-${forReader(c)}`} id={c.id} open={forReader(c)} className="kc-plate scroll-mt-20 p-4">
+          <summary className="kc-title flex min-h-12 cursor-pointer items-center">{c.title}</summary>
+          <div className="mt-4">{inner}</div>
+        </details>
+      )
+    }
+    return (
+      <article key={c.id} id={c.id} className="kc-plate scroll-mt-20 space-y-4 p-4">
+        <h2 className="kc-title">{c.title}</h2>
+        {inner}
+      </article>
     )
   }
 
@@ -94,20 +119,14 @@ export default function HelpPage() {
         <h1 className="kc-title">Help</h1>
         <p className="kc-caption kc-caption--body">{intro}</p>
       </header>
-      <nav aria-label="Help sections" className="flex flex-wrap gap-2">
-        {(['start', 'request', 'propose', 'unload', 'faq'] as HelpKey[]).map((k) => (
-          <a key={k} href={`#${HELP[k]}`} className="kc-key kc-key--sm">
-            {sections[k].title}
+      <nav aria-label="Help topics" className="kc-keys kc-keys--grid">
+        {chapters.filter(forReader).map((c) => (
+          <a key={c.id} href={`#${c.id}`} className="kc-key kc-key--sm">
+            {c.title}
           </a>
         ))}
       </nav>
-      {MEMBER_KEYS.map(body)}
-      <Group id="for-kiln-masters" title="For kiln masters" open={isKM}>
-        {KM_KEYS.map(body)}
-      </Group>
-      <Group id="for-admins" title="For admins" open={isAdmin}>
-        {body('admin')}
-      </Group>
+      {chapters.map(chapter)}
     </div>
   )
 }
@@ -123,15 +142,5 @@ function Communities({ signedIn, vars }: { signedIn?: 'artlab' | 'bms'; vars: Co
         </div>
       ))}
     </>
-  )
-}
-
-function Group({ id, title, open, children }: { id: string; title: string; open: boolean; children: ReactNode }) {
-  // key remounts when the role arrives, so the default open state applies.
-  return (
-    <details key={String(open)} id={id} open={open} className="space-y-4 scroll-mt-20">
-      <summary className="kc-key kc-key--block cursor-pointer">{title}</summary>
-      <div className="mt-4 space-y-4">{children}</div>
-    </details>
   )
 }

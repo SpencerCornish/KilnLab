@@ -34,6 +34,14 @@ describe('copy', () => {
     expect(bad).toEqual([])
   })
 
+  it('puts every help section in exactly one chapter', () => {
+    const placed = help.chapters.flatMap((c) => c.sections)
+    expect([...placed].sort()).toEqual(Object.keys(HELP).sort())
+    const ids = help.chapters.map((c) => c.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const id of ids) expect(Object.values(HELP) as string[]).not.toContain(id)
+  })
+
   it('has an entry for every help section', () => {
     expect(Object.keys(help.sections).sort()).toEqual(Object.keys(HELP).sort())
   })

@@ -9,7 +9,30 @@ export interface Section {
   body: string
 }
 
-export const intro = `How the studio's kilns are shared: finding a firing, getting your work in, and what to do at the kiln. Tap a title to jump around, or use the questions at the bottom.`
+export const intro = `How the studio's kilns are shared: finding a firing, getting your work in, and what to do at the kiln. Pick a topic, or jump to Questions.`
+
+export interface Chapter {
+  /** Used in links, e.g. /help#joining. Keep it short and lowercase. */
+  id: string
+  title: string
+  /** Sections shown in this chapter, in order. Every section must be in exactly one chapter (a test checks). */
+  sections: HelpKey[]
+  /** Who it's for. KM and admin chapters start collapsed for everyone else. */
+  audience?: 'km' | 'admin'
+}
+
+/** The order of the help page. Move lines to reorder it. */
+export const chapters: Chapter[] = [
+  { id: 'basics', title: 'Getting started', sections: ['start'] },
+  { id: 'joining', title: 'Getting your work in', sections: ['request', 'share', 'approval', 'full'] },
+  { id: 'proposing', title: 'Proposing a firing', sections: ['propose', 'private', 'kilnDays', 'waiting'] },
+  { id: 'using-the-kiln', title: 'At the kiln', sections: ['kiln', 'unload'] },
+  { id: 'messages', title: 'Messages', sections: ['notifications', 'dms'] },
+  { id: 'questions', title: 'Questions', sections: ['faq'] },
+  { id: 'reference', title: 'Statuses and terms', sections: ['statuses', 'glossary'] },
+  { id: 'for-kiln-masters', title: 'For kiln masters', audience: 'km', sections: ['km', 'kmOwner', 'kmRequests', 'kmStart', 'kmFix', 'kmHold'] },
+  { id: 'for-admins', title: 'For admins', audience: 'admin', sections: ['admin'] },
+]
 
 /** Extra "getting started" notes for each community, shown under the general ones. */
 export const startByCommunity = {
@@ -34,11 +57,11 @@ export const sections: Record<HelpKey, Section> = {
 
 - **Look.** The [Upcoming](/upcoming) page lists announced firings and how full they are. You don't need to sign in to look.
 - **Sign in.** Use the same Discord or Slack account you use for the studio. You're signed in as a member automatically.
-- **Turn on DMs.** The bot sends you a direct message when something happens to your work. See [Turn on DMs](/help#turn-on-dms), because without them you'll miss approvals.
+- **Let the bot DM you.** It sends you a direct message when something happens to your work, so make sure your chat app allows it. [How to check](/help#turn-on-dms).
 - **Join a firing, or start one.** [Request space](/help#request-space) in a firing that's announced, or [propose a new one](/help#propose).`,
   },
   dms: {
-    title: 'Turn on DMs',
+    title: 'Not getting DMs?',
     body: `The bot can only message you if your chat app allows it. If you never get a message, check this first.
 
 **On Discord (ArtLab)**
@@ -140,7 +163,7 @@ The form tells you when this will happen. Check the day suits you before you sen
 - Under-filled firings are fine. A kiln master gets a nudge when requests close with the kiln less than {underfilled_threshold_pct}% full, and decides whether to run it or hold it.`,
   },
   kiln: {
-    title: 'At the kiln',
+    title: 'Scanning the kiln code',
     body: `Each kiln has a QR code on it. Scan it and you land straight on that kiln's page, showing what's in it now.
 
 - **Kiln masters** start the kiln there with **START FIRING**. Members can't start it.
@@ -175,7 +198,7 @@ If nobody taps it, the firing finishes by itself about **{auto_complete_hours} h
 - A firing you're in was put on hold, moved or cancelled, or was rejoined by a new proposal.
 - Your work is ready for pickup.
 
-You won't get a message about something you did yourself. If DMs don't arrive, see [Turn on DMs](/help#turn-on-dms).`,
+You won't get a message about something you did yourself. If DMs don't arrive, see [Not getting DMs?](/help#turn-on-dms) below.`,
   },
   glossary: {
     title: 'Glossary',
@@ -186,7 +209,7 @@ You won't get a message about something you did yourself. If DMs don't arrive, s
     body: `Every firing has a status, shown as a coloured label. This is what each one means.`,
   },
   faq: {
-    title: 'FAQ',
+    title: 'Questions',
     body: `Short answers to the questions people ask most.`,
   },
   km: {
@@ -364,7 +387,7 @@ export const faq: { q: string; a: string }[] = [
   },
   {
     q: `I didn't get a DM. What now?`,
-    a: `Most likely DMs are off. See [Turn on DMs](/help#turn-on-dms). Also check you're signed in with the account you use for the studio. You never get a message about your own actions. If it still doesn't work, tell an admin; they can see whether the bot tried to send it.`,
+    a: `Most likely DMs are off. See [Not getting DMs?](/help#turn-on-dms). Also check you're signed in with the account you use for the studio. You never get a message about your own actions. If it still doesn't work, tell an admin; they can see whether the bot tried to send it.`,
   },
   {
     q: `Can I unload early?`,
