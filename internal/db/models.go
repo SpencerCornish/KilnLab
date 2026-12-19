@@ -636,9 +636,3 @@ type User struct {
 	CreatedAt   time.Time `json:"created_at"`
 	LastLoginAt time.Time `json:"last_login_at"`
 }
-
-type UserTour struct {
-	UserID  int64     `json:"user_id"`
-	TourKey string    `json:"tour_key"`
-	SeenAt  time.Time `json:"seen_at"`
-}

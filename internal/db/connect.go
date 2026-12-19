@@ -66,6 +66,3 @@ func InTx(ctx context.Context, pool *pgxpool.Pool, fn func(q *Queries) error) er
 	}
 	return tx.Commit(ctx)
 }
-
-// MigrationsFS exposes the embedded migrations (used by migration tests).
-func MigrationsFS() embed.FS { return migrationsFS }
