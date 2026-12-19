@@ -8,6 +8,12 @@ All wording for `/help`, hints and the admin checklist/posters lives in this fol
 | `hints.ts` | "What's this?" labels, explanations when a button is missing, the `/upcoming` "How it works" steps |
 | `admin.ts` | Admin go-live checklist, printed QR poster wording |
 
+## Keep it short
+
+On `/help`, each section shows only its **title** and one-line **summary** until someone taps it. Write the summary
+so it answers the question by itself, and keep the body to the details. Chapters (and their order) are the `chapters`
+list at the top of `help.ts`.
+
 ## Markup (in any string)
 
 - A blank line starts a new paragraph.
