@@ -10,6 +10,9 @@ import { getRules } from '../lib/api'
 import { PageSpinner, useSession } from '../lib/session'
 import { useLoad } from '../lib/useLoad'
 
+/** Sections that show something beyond their body text (a diagram, list or the FAQ). */
+const HAS_EXTRAS = new Set<HelpKey>(['start', 'glossary', 'statuses', 'faq', 'request', 'private', 'waiting', 'kilnDays', 'share', 'kmStart'])
+
 /** Public help page: every word comes from copy/help.ts, with the studio's current rules filled in. */
 export default function HelpPage() {
   const { me } = useSession()
@@ -87,6 +90,15 @@ export default function HelpPage() {
         {extras(key)}
       </>
     )
+    if (!s.body && !HAS_EXTRAS.has(key)) {
+      // Nothing more to show: a plain row, so there's no + that opens to nothing.
+      return (
+        <div key={key} id={HELP[key]} className="scroll-mt-20 border-t border-[var(--rule)] py-2 first:border-t-0">
+          <span className="font-semibold">{s.title}</span>
+          {s.summary && <Copy text={s.summary} vars={vars} className="kc-caption kc-caption--body" />}
+        </div>
+      )
+    }
     if (solo) {
       return (
         <section key={key} id={HELP[key]} className="scroll-mt-20 space-y-3">

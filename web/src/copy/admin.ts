@@ -46,7 +46,7 @@ export const posters: Record<
 > = {
   wheel: {
     title: 'Kiln firings',
-    tagline: 'See what’s firing · Request space · Propose a firing',
+    tagline: 'See what’s firing · Request space · Propose a new firing',
     steps: [
       'Scan the code with your phone camera.',
       'Sign in with Discord or Slack.',
@@ -55,11 +55,11 @@ export const posters: Record<
   },
   kiln: {
     title: 'Kiln check-in',
-    tagline: 'Kiln masters: START FIRING · Everyone: Unloaded when it’s cool',
+    tagline: 'Kiln masters: START FIRING · Everyone else: Mark as unloaded when complete',
     steps: [
       'Scan the code with your phone camera.',
       'Kiln masters: tap START FIRING once the kiln is on.',
-      'Everyone: tap Unloaded when you’ve emptied a cool kiln.',
+      'Everyone else: tap Unloaded when you’ve emptied a cool kiln.',
     ],
   },
 }

@@ -26,14 +26,14 @@ export type LinkKey =
 
 export const links: Record<LinkKey, HelpLinkCopy> = {
   status: { more: `What's this?`, about: 'What the firing statuses mean', help: 'statuses' },
-  share: { more: `What's this?`, about: 'How much of the kiln to ask for', help: 'share' },
-  booked: { more: `What's this?`, about: 'Why days are booked on the kiln', help: 'kilnDays' },
-  waitingNote: { more: `What's this?`, about: 'What a firing waiting for more work is', help: 'waiting' },
+  share: { more: `What's this?`, about: 'How much of the kiln should I request?', help: 'share' },
+  booked: { more: `What's this?`, about: 'Why are full days booked on the kiln?', help: 'kilnDays' },
+  waitingNote: { more: `What's this?`, about: 'What a firing waiting for more work means', help: 'waiting' },
   blackout: { more: `What's this?`, about: 'What unavailable days are', help: 'kilnDays' },
-  full: { more: `What's this?`, about: 'Why a firing is full', help: 'full' },
-  kmDrop: { more: `What's this?`, about: 'What dropping a firing does', help: 'kmOwner' },
-  kmHold: { more: `What's this?`, about: 'What putting a firing on hold does', help: 'kmHold' },
-  kmTakeOver: { more: `What's this?`, about: 'What taking over a firing does', help: 'kmOwner' },
+  full: { more: `What's this?`, about: 'Why is a firing marked as full?', help: 'full' },
+  kmDrop: { more: `What's this?`, about: 'What happens when a firing is dropped', help: 'kmOwner' },
+  kmHold: { more: `What's this?`, about: 'What happens when a firing is put on hold', help: 'kmHold' },
+  kmTakeOver: { more: `What's this?`, about: 'What happens when I take over a firing', help: 'kmOwner' },
 }
 
 /** An explanation shown where a button or list is missing, or a page is empty. */
@@ -64,12 +64,12 @@ export const explain: Record<ExplainKey, ExplainCopy> = {
     help: 'request',
   },
   requestProposed: {
-    text: `Requests open once a kiln master accepts this firing.`,
+    text: `Requests will open once a kiln master approves this firing.`,
     more: 'How proposals work',
     help: 'propose',
   },
   requestFull: {
-    text: `It was full when it was accepted, so it isn't taking requests. Propose another day instead.`,
+    text: `This firing is already full, so it isn't taking requests. Propose another day instead.`,
     more: 'About full firings',
     help: 'full',
   },
@@ -79,17 +79,17 @@ export const explain: Record<ExplainKey, ExplainCopy> = {
     help: 'request',
   },
   requestCutoff: {
-    text: `Requests closed {request_cutoff_hours} hours before the firing day so the kiln master can plan the load. You can still propose another firing.`,
+    text: `Requests are closed {request_cutoff_hours} hours before the firing day so the kiln master can plan the load. Propose another firing.`,
     more: 'How requests work',
     help: 'request',
   },
   requestStarted: {
-    text: `This firing has already started, so it can't take more work.`,
+    text: `This firing has already started.`,
     more: 'About statuses',
     help: 'statuses',
   },
   kilnNoActive: {
-    text: `Nothing is loading or running, and nothing scheduled starts within a day. Firings show up here from the day before until they're unloaded.`,
+    text: `Nothing is loading, running, or scheduled to start within a day. Firings will show up here from the day before until they're unloaded.`,
     more: 'What happens at the kiln',
     help: 'kiln',
   },
@@ -104,12 +104,12 @@ export const explain: Record<ExplainKey, ExplainCopy> = {
     help: 'kmHold',
   },
   proposePrivate: {
-    text: `Only you and the kiln masters see a proposal until one accepts it. Then it's announced and others can ask to join.`,
+    text: `Only you and the kiln masters see a proposal until it is approved.`,
     more: 'How proposals work',
     help: 'private',
   },
   kilnScheduledMember: {
-    text: `Only kiln masters start the kiln. Once it's going, you can unload it here when it's cool.`,
+    text: `Only kiln masters are allowed to start the kiln. Once it's going, approved users can unload.`,
     more: 'Unloading',
     help: 'unload',
   },
@@ -121,13 +121,13 @@ export const openFiringLabel = 'Open the firing'
 export const howItWorksTitle = 'How it works'
 
 export const howItWorks: { title: string; body: string }[] = [
-  { title: 'Look', body: `See what's firing and how full each firing is. You don't need to sign in to look.` },
+  { title: 'Check the Schedule', body: `See what's firing and how full each firing is.` },
   {
-    title: 'Ask',
-    body: `Request space in a firing that has room, or propose a new one. Requests close {request_cutoff_hours} hours before the day.`,
+    title: 'Request a firing',
+    body: `Request space in a firing that has room, or propose a new one. Requests close {request_cutoff_hours} hours before the firing is scheduled.`,
   },
   {
     title: 'Pick up',
-    body: `You get a direct message when a kiln master decides. When the firing is cool, anyone at the kiln can tap **Unloaded** to tell everyone their work is ready.`,
+    body: `You'll get a direct message when your work is unloaded and ready for pickup!`,
   },
 ]
