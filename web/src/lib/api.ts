@@ -6,6 +6,7 @@ import type {
   Kiln,
   KilnInput,
   Settings,
+  PublicRules,
   Upcoming,
   AdvanceInput,
   AuthProviders,
@@ -152,6 +153,7 @@ export const getNotificationLog = () => request<NotificationLog>('/admin/notific
 // ── Public (no login) ───────────────────────────────────────────────────────
 
 export const getUpcoming = () => request<Upcoming>('/public/upcoming')
+export const getRules = () => request<PublicRules>('/public/rules')
 
 // ── Admin settings ──────────────────────────────────────────────────────────
 

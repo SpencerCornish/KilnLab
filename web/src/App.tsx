@@ -5,6 +5,7 @@ import { AdminIndexPage, AdminUsersPage } from './pages/AdminPages'
 import { AdminQRPage, AdminSettingsPage } from './pages/AdminSettingsPage'
 import FiringPage from './pages/FiringPage'
 import { KilnFiringPage, KilnPage } from './pages/KilnPage'
+import HelpPage from './pages/HelpPage'
 import HomePage from './pages/HomePage'
 import LoginPage from './pages/LoginPage'
 import NewFiringPage from './pages/NewFiringPage'
@@ -20,6 +21,7 @@ export default function App() {
             {/* Public */}
             <Route path="/login" element={<LoginPage />} />
             <Route path="/upcoming" element={<UpcomingPage />} />
+            <Route path="/help" element={<HelpPage />} />
 
             {/* Signed in */}
             <Route path="/" element={<RequireLogin><HomePage /></RequireLogin>} />
