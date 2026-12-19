@@ -16,7 +16,6 @@ export const HELP = {
   glossary: 'glossary',
   statuses: 'statuses',
   faq: 'faq',
-  tours: 'tours',
   km: 'kiln-masters',
   kmOwner: 'owning-a-firing',
   kmRequests: 'deciding-requests',

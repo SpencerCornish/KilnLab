@@ -29,7 +29,7 @@ Terms used throughout:
 
 ## 1. Ways in and the page map
 
-_M6 adds `/help` (public) with a "?" key in the header, "What's this?" links beside confusing things, and first-visit tours on `/`, `/firings/new` and `/kiln/:id` (D79–D81)._
+_M6 adds `/help` (public) with a "?" key in the header, "What's this?" links beside confusing things, and explanations wherever a button is missing or a page is empty (D80–D81)._
 
 Most people never type a URL. They arrive from a QR code, a channel card, or a DM.
 
@@ -51,7 +51,7 @@ flowchart LR
   DM --> FP
   BOOK --> HOME["/<br/>home"]
   ICS --> CAL["/calendar.ics"]
-  HELPQ --> HELP["/help<br/>public: guides, glossary, FAQ, replay tours"]
+  HELPQ --> HELP["/help<br/>public: guides, glossary, FAQ"]
 
   UP -- "Request space" --> FP
   UP -- "Details (closed or Full)" --> FP

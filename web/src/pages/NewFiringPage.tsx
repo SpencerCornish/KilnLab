@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
-import { HelpLink } from '../components/help'
+import { Explain, HelpLink } from '../components/help'
 import { Alert, ConeSelect, Field, inputClass, ShareInput } from '../components/firing'
 import { createFiring, getOptions } from '../lib/api'
 import { PageSpinner, useSession } from '../lib/session'
@@ -123,7 +123,10 @@ function ProposeForm({ options }: { options: Options }) {
 
   return (
     <form onSubmit={submit} className="space-y-5">
-      <h1 className="kc-title">Propose a firing</h1>
+      <div className="space-y-1">
+        <h1 className="kc-title">Propose a firing</h1>
+        <Explain k="proposePrivate" />
+      </div>
 
       {activeKilns.length === 0 && <Alert kind="error">There are no active kilns. Ask an admin.</Alert>}
       {activeKilns.length > 1 && (

@@ -11,8 +11,6 @@ export interface Me {
   avatar_url: string | null
   community: Community
   roles: Roles
-  /** Keys of the guided tours this user has finished or skipped. */
-  tours_seen: string[]
 }
 
 export interface AuthProviders {

@@ -1,12 +1,10 @@
 // Consistency checks so editing copy can't quietly break the app.
 import { describe, expect, it } from 'vitest'
 import { HELP } from '../help/anchors'
-import { TOUR_STEPS } from '../tours/keys'
 import * as admin from './admin'
 import { COPY_VARS, linksIn, placeholders } from './format'
 import * as help from './help'
 import * as hints from './hints'
-import { tours } from './tours'
 
 function strings(v: unknown): string[] {
   if (typeof v === 'string') return [v]
@@ -18,7 +16,6 @@ function strings(v: unknown): string[] {
 const all: [string, string[]][] = [
   ['help', strings(help)],
   ['hints', strings(hints)],
-  ['tours', strings(tours)],
   ['admin', strings(admin)],
 ]
 
@@ -41,10 +38,4 @@ describe('copy', () => {
     expect(Object.keys(help.sections).sort()).toEqual(Object.keys(HELP).sort())
   })
 
-  it('has copy for every tour step', () => {
-    for (const [key, steps] of Object.entries(TOUR_STEPS)) {
-      const t = tours[key as keyof typeof TOUR_STEPS]
-      expect(Object.keys(t.steps).sort()).toEqual([...steps].sort())
-    }
-  })
 })

@@ -1,12 +1,11 @@
 # Editing help and onboarding text
 
-All wording for `/help`, hints, tours and the admin checklist/posters lives in this folder. Components only read it.
+All wording for `/help`, hints and the admin checklist/posters lives in this folder. Components only read it.
 
 | File | What's in it |
 |---|---|
 | `help.ts` | Every `/help` section, the glossary, the FAQ |
 | `hints.ts` | "What's this?" labels, explanations when a button is missing, the `/upcoming` "How it works" steps |
-| `tours.ts` | Each tour's title and every step's title and text |
 | `admin.ts` | Admin go-live checklist, printed QR poster wording |
 
 ## Markup (in any string)

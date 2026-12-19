@@ -55,6 +55,7 @@ export type ExplainKey =
   | 'kilnOnHoldMember'
   | 'kilnOnHoldKm'
   | 'kilnScheduledMember'
+  | 'proposePrivate'
 
 export const explain: Record<ExplainKey, ExplainCopy> = {
   requestOwn: {
@@ -101,6 +102,11 @@ export const explain: Record<ExplainKey, ExplainCopy> = {
     text: `This firing is on hold. To put it back on the schedule, open the firing and tap Release hold.`,
     more: 'Hold and release',
     help: 'kmHold',
+  },
+  proposePrivate: {
+    text: `Only you and the kiln masters see a proposal until one accepts it. Then it's announced and others can ask to join.`,
+    more: 'How proposals work',
+    help: 'private',
   },
   kilnScheduledMember: {
     text: `Only kiln masters start the kiln. Once it's going, you can unload it here when it's cool.`,

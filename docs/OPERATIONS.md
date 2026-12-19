@@ -96,7 +96,7 @@ docker compose -f docker-compose.prod.yml exec -T db psql -U kilnlab -d postgres
 
 The counts should look right and `schema_migrations` should show the version you expect. To recover for real: stop the app
 (`docker compose -f docker-compose.prod.yml stop app`), drop and recreate the `kilnlab` database, `pg_restore` the dump into
-it, then start the app again. Anything after the dump (new firings, requests, tours seen) is lost.
+it, then start the app again. Anything after the dump (new firings, requests) is lost.
 
 ## Migration policy
 

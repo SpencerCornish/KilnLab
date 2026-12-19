@@ -189,10 +189,6 @@ You won't get a message about something you did yourself. If DMs don't arrive, s
     title: 'FAQ',
     body: `Short answers to the questions people ask most.`,
   },
-  tours: {
-    title: 'Replay the tours',
-    body: `The short walkthroughs you see the first time you use the app can be replayed from here.`,
-  },
   km: {
     title: 'Kiln masters',
     body: `Kiln masters keep the kilns running. What you can do that members can't:

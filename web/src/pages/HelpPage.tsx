@@ -11,7 +11,7 @@ import { useLoad } from '../lib/useLoad'
 
 const MEMBER_KEYS: HelpKey[] = [
   'start', 'dms', 'request', 'share', 'approval', 'propose', 'private', 'kilnDays', 'waiting', 'full',
-  'kiln', 'unload', 'notifications', 'glossary', 'statuses', 'faq', 'tours',
+  'kiln', 'unload', 'notifications', 'glossary', 'statuses', 'faq',
 ]
 const KM_KEYS: HelpKey[] = ['km', 'kmOwner', 'kmRequests', 'kmStart', 'kmFix', 'kmHold']
 
