@@ -29,6 +29,8 @@ Terms used throughout:
 
 ## 1. Ways in and the page map
 
+_M6 adds `/help` (public) with a "?" key in the header, "What's this?" links beside confusing things, and first-visit tours on `/`, `/firings/new` and `/kiln/:id` (D79–D81)._
+
 Most people never type a URL. They arrive from a QR code, a channel card, or a DM.
 
 ```mermaid
@@ -40,6 +42,7 @@ flowchart LR
     DM(["Bot DM"])
     BOOK(["Bookmark / logo"])
     ICS(["Calendar app"])
+    HELPQ(["? in the header, What's this? links"])
   end
 
   WQR --> UP["/upcoming<br/>public: calendar + accepted firings"]
@@ -48,6 +51,7 @@ flowchart LR
   DM --> FP
   BOOK --> HOME["/<br/>home"]
   ICS --> CAL["/calendar.ics"]
+  HELPQ --> HELP["/help<br/>public: guides, glossary, FAQ, replay tours"]
 
   UP -- "Request space" --> FP
   UP -- "Details (closed or Full)" --> FP
@@ -77,7 +81,7 @@ flowchart LR
   LOGIN -. "back to return_to" .-> FP
 ```
 
-Only `/upcoming` and `/calendar.ics` work signed out. Everything else bounces through `/login` and comes back to the page
+Only `/upcoming`, `/help` and `/calendar.ics` work signed out. Everything else bounces through `/login` and comes back to the page
 you asked for. A **proposed** or **declined** firing is "not found" for everyone except its proposer and KMs (D59).
 
 ---
