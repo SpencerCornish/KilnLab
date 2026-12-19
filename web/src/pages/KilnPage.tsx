@@ -158,7 +158,11 @@ export function KilnFiringPage() {
           </Link>
         </>
       )}
-      {!done && !memberAtScheduled && <LifecyclePanel detail={detail} options={options} source="kiln_qr" onDone={onDone} />}
+      {!done && !memberAtScheduled && (
+        <div data-tour="kiln-actions">
+          <LifecyclePanel detail={detail} options={options} source="kiln_qr" onDone={onDone} />
+        </div>
+      )}
       {done && detail.can.next_steps.length > 0 && (
         <button onClick={() => setDone(null)} className="kc-key kc-key--block">
           Next step

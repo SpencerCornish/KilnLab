@@ -191,7 +191,7 @@ You won't get a message about something you did yourself. If DMs don't arrive, s
   },
   tours: {
     title: 'Replay the tours',
-    body: `The short walkthroughs you see the first time you use the app can be replayed from here.`,
+    body: `The short walkthroughs you see the first time you use the app can be replayed from here. Tap one to start it again.`,
   },
   km: {
     title: 'Kiln masters',

@@ -7,6 +7,8 @@ interface Session {
   me: Me | null
   loading: boolean
   refresh: () => Promise<void>
+  /** Update the local list of seen tours right away (the API call is made separately). */
+  setTourSeen: (key: string, seen: boolean) => void
 }
 
 const SessionContext = createContext<Session | null>(null)
@@ -29,7 +31,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     void refresh()
   }, [refresh])
 
-  return <SessionContext value={{ me, loading, refresh }}>{children}</SessionContext>
+  const setTourSeen = useCallback((key: string, seen: boolean) => {
+    setMe((m) => {
+      if (!m) return m
+      const rest = m.tours_seen.filter((k) => k !== key)
+      return { ...m, tours_seen: seen ? [...rest, key] : rest }
+    })
+  }, [])
+
+  return <SessionContext value={{ me, loading, refresh, setTourSeen }}>{children}</SessionContext>
 }
 
 export function useSession(): Session {
