@@ -66,6 +66,13 @@ export async function getMe(): Promise<Me | null> {
   }
 }
 
+/** Record that a guided tour was finished or skipped (idempotent). */
+export const markTourSeen = (key: string) =>
+  request<void>(`/me/tours/${encodeURIComponent(key)}`, { method: 'POST' })
+/** Forget a tour so it shows again (idempotent). */
+export const resetTour = (key: string) =>
+  request<void>(`/me/tours/${encodeURIComponent(key)}`, { method: 'DELETE' })
+
 export const getAuthProviders = () => request<AuthProviders>('/auth/providers')
 export const logout = () => request<void>('/auth/logout', { method: 'POST' })
 

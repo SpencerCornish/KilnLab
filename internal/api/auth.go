@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -210,19 +211,60 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 }
 
 type meResponse struct {
-	ID          int64   `json:"id"`
-	DisplayName string  `json:"display_name"`
-	AvatarURL   *string `json:"avatar_url"`
-	Community   string  `json:"community"`
-	Roles       any     `json:"roles"`
+	ID          int64    `json:"id"`
+	DisplayName string   `json:"display_name"`
+	AvatarURL   *string  `json:"avatar_url"`
+	Community   string   `json:"community"`
+	Roles       any      `json:"roles"`
+	ToursSeen   []string `json:"tours_seen"`
 }
 
 func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 	u := userFromContext(r.Context())
+	seen, err := s.queries.ListUserTours(r.Context(), u.ID)
+	if err != nil {
+		s.writeError(w, r, http.StatusInternalServerError, "could not load profile", err)
+		return
+	}
+	if seen == nil {
+		seen = []string{}
+	}
 	writeJSON(w, http.StatusOK, meResponse{
 		ID: u.ID, DisplayName: u.DisplayName, AvatarURL: u.AvatarUrl,
-		Community: string(u.Community), Roles: u.Roles,
+		Community: string(u.Community), Roles: u.Roles, ToursSeen: seen,
 	})
+}
+
+var tourKeyRe = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
+
+// handleMarkTourSeen records that the signed-in user finished or skipped a tour. Idempotent.
+func (s *Server) handleMarkTourSeen(w http.ResponseWriter, r *http.Request) {
+	key := chi.URLParam(r, "key")
+	if !tourKeyRe.MatchString(key) {
+		s.writeError(w, r, http.StatusBadRequest, "invalid tour key", nil)
+		return
+	}
+	u := userFromContext(r.Context())
+	if err := s.queries.MarkTourSeen(r.Context(), db.MarkTourSeenParams{UserID: u.ID, TourKey: key}); err != nil {
+		s.writeError(w, r, http.StatusInternalServerError, "could not save tour", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleResetTour forgets a tour so it shows again. Idempotent.
+func (s *Server) handleResetTour(w http.ResponseWriter, r *http.Request) {
+	key := chi.URLParam(r, "key")
+	if !tourKeyRe.MatchString(key) {
+		s.writeError(w, r, http.StatusBadRequest, "invalid tour key", nil)
+		return
+	}
+	u := userFromContext(r.Context())
+	if err := s.queries.ResetTour(r.Context(), db.ResetTourParams{UserID: u.ID, TourKey: key}); err != nil {
+		s.writeError(w, r, http.StatusInternalServerError, "could not reset tour", err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 type devLoginRequest struct {

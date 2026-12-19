@@ -101,6 +101,8 @@ func (s *Server) Handler() http.Handler {
 		r.Group(func(r chi.Router) {
 			r.Use(s.requireUser)
 			r.Get("/me", s.handleMe)
+			r.Post("/me/tours/{key}", s.handleMarkTourSeen)
+			r.Delete("/me/tours/{key}", s.handleResetTour)
 			r.Get("/options", s.handleOptions)
 			r.Get("/kiln", s.handleKiln)
 			r.Get("/admin/users", s.handleListUsers)
