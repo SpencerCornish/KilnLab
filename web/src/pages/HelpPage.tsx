@@ -90,15 +90,8 @@ export default function HelpPage() {
         {extras(key)}
       </>
     )
-    if (!s.body && !HAS_EXTRAS.has(key)) {
-      // Nothing more to show: a plain row, so there's no + that opens to nothing.
-      return (
-        <div key={key} id={HELP[key]} className="scroll-mt-20 border-t border-[var(--rule)] py-2 first:border-t-0">
-          <span className="font-semibold">{s.title}</span>
-          {s.summary && <Copy text={s.summary} vars={vars} className="kc-caption kc-caption--body" />}
-        </div>
-      )
-    }
+    // An empty body with no diagram or list means there's nothing to open: leave the row out.
+    if (!s.body && !HAS_EXTRAS.has(key)) return null
     if (solo) {
       return (
         <section key={key} id={HELP[key]} className="scroll-mt-20 space-y-3">

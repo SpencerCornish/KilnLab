@@ -11,7 +11,8 @@ All wording for `/help`, hints and the admin checklist/posters lives in this fol
 ## Keep it short
 
 On `/help`, each section shows only its **title** and one-line **summary** until someone taps it. Write the summary
-so it answers the question by itself, and keep the body to the details. Chapters (and their order) are the `chapters`
+so it answers the question by itself, and keep the body to the details. A section with an empty body (and no
+diagram) is left off the page. Chapters (and their order) are the `chapters`
 list at the top of `help.ts`.
 
 The small diagrams take their labels from `diagrams` and `statusGuide` in `help.ts`. Keep diagram labels to a few
