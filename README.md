@@ -57,6 +57,12 @@ Dev Postgres listens on host port **5433**, so it can run alongside BookLab's on
 - `/upcoming` (the wheel QR) and `/calendar.ics` are public.
 - Admins edit studio settings, kilns, and per-kiln firing profiles on `/admin/settings`, and print the wheel and kiln QR codes from `/admin/qr`. Set `APP_BASE_URL` to the real address first, since the codes encode it.
 
+### Guides for the studio
+
+- [docs/ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md): every admin setting, the timing cascades, profiles, blackouts, QR codes, the outbox, roles, and the go-live checklist.
+- [docs/rollout/KM_CHEAT_SHEET.md](docs/rollout/KM_CHEAT_SHEET.md): a one-page printable guide for kiln masters.
+- [docs/rollout/KM_WALKTHROUGH.md](docs/rollout/KM_WALKTHROUGH.md): a 20-minute live session agenda on seed data, with a feedback checklist. Index: [docs/rollout/](docs/rollout/README.md).
+
 ## Setting up Discord and Slack
 
 **Discord (ArtLab)**: https://discord.com/developers/applications
