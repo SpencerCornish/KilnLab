@@ -1,11 +1,9 @@
 import { Link, Outlet } from 'react-router'
 import { useSession } from '../lib/session'
-import { TourHost, TourProvider } from './tour'
 
 export default function Layout() {
   const { me } = useSession()
   return (
-    <TourProvider>
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col">
       <header className="kc-header">
         <Link to="/" className="kc-header__brand">
@@ -31,8 +29,6 @@ export default function Layout() {
       <main className="flex-1 px-4 py-5">
         <Outlet />
       </main>
-      <TourHost />
     </div>
-    </TourProvider>
   )
 }

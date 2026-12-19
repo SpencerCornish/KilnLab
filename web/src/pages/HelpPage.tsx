@@ -1,5 +1,5 @@
 import { useEffect, useMemo, type ReactNode } from 'react'
-import { Link, useLocation } from 'react-router'
+import { useLocation } from 'react-router'
 import { Alert, StatusBadge } from '../components/firing'
 import { Copy } from '../copy/Copy'
 import { faq, glossary, intro, sections, startByCommunity, statusGuide } from '../copy/help'
@@ -8,9 +8,6 @@ import { HELP, type HelpKey } from '../help/anchors'
 import { getRules } from '../lib/api'
 import { PageSpinner, useSession } from '../lib/session'
 import { useLoad } from '../lib/useLoad'
-import { useTourReplay } from '../components/tour'
-import { tours } from '../copy/tours'
-import { TOUR_KEYS } from '../tours/keys'
 
 const MEMBER_KEYS: HelpKey[] = [
   'start', 'dms', 'request', 'share', 'approval', 'propose', 'private', 'kilnDays', 'waiting', 'full',
@@ -23,7 +20,6 @@ export default function HelpPage() {
   const { me } = useSession()
   const { data: rules, error } = useLoad(getRules, [])
   const { hash } = useLocation()
-  const replay = useTourReplay()
 
   const vars: CopyVars = useMemo(
     () => ({
@@ -56,20 +52,6 @@ export default function HelpPage() {
         <h2 className="kc-title">{s.title}</h2>
         <Copy text={s.body} vars={vars} />
         {key === 'start' && <Communities signedIn={me?.community} vars={vars} />}
-        {key === 'tours' && me && (
-          <div className="kc-keys kc-keys--grid">
-            {TOUR_KEYS.filter((k) => k !== 'km-v1' || isKM).map((k) => (
-              <button key={k} type="button" className="kc-key" onClick={() => replay(k)}>
-                Replay: {tours[k].title}
-              </button>
-            ))}
-          </div>
-        )}
-        {key === 'tours' && !me && (
-          <p className="kc-caption kc-caption--body">
-            <Link to="/login" className="underline">Sign in</Link> to replay them.
-          </p>
-        )}
         {key === 'glossary' && (
           <dl className="space-y-3">
             {glossary.map((g) => (

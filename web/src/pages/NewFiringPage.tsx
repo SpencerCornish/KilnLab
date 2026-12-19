@@ -127,7 +127,7 @@ function ProposeForm({ options }: { options: Options }) {
 
       {activeKilns.length === 0 && <Alert kind="error">There are no active kilns. Ask an admin.</Alert>}
       {activeKilns.length > 1 && (
-        <fieldset data-tour="propose-kiln">
+        <fieldset>
           <legend className="kc-field__label">Kiln</legend>
           <div className="kc-keys kc-keys--fill">
             {activeKilns.map((k) => (
@@ -145,7 +145,6 @@ function ProposeForm({ options }: { options: Options }) {
         </fieldset>
       )}
 
-      <div data-tour={activeKilns.length > 1 ? undefined : 'propose-kiln'}>
       <Field
         label="Firing profile"
         hint={
@@ -165,7 +164,6 @@ function ProposeForm({ options }: { options: Options }) {
           </select>
         </span>
       </Field>
-      </div>
 
       {other ? (
         <section className="space-y-4">
@@ -238,7 +236,6 @@ function ProposeForm({ options }: { options: Options }) {
         </Alert>
       )}
 
-      <div data-tour="propose-day">
       <Field
         label="Day"
         hint={
@@ -274,7 +271,6 @@ function ProposeForm({ options }: { options: Options }) {
           className={inputClass}
         />
       </Field>
-      </div>
 
       {blocked && <Alert kind="warning">That day is unavailable for this kiln. Pick another day.</Alert>}
       {!blocked && clash && (
@@ -285,12 +281,10 @@ function ProposeForm({ options }: { options: Options }) {
       )}
 
       {waiting && (
-        <div data-tour="propose-waiting">
-          <Alert kind="info">
-            A matching firing is waiting for more work. Your proposal will join it and move it to the day you pick.{' '}
-            <HelpLink k="waitingNote" />
-          </Alert>
-        </div>
+        <Alert kind="info">
+          A matching firing is waiting for more work. Your proposal will join it and move it to the day you pick.{' '}
+          <HelpLink k="waitingNote" />
+        </Alert>
       )}
 
       <section className="space-y-4">

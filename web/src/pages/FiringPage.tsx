@@ -200,13 +200,12 @@ export default function FiringPage() {
 
       {/* Actions: lifecycle next steps (same as the kiln QR page) + kiln-master controls */}
       {(detail.can.next_steps.length > 0 || kmControls) && (
-        <section className="space-y-4" data-tour="firing-actions">
+        <section className="space-y-4">
           <h2 className="kc-title kc-title--sm">Actions</h2>
           {can.claim && (
             <button
               disabled={busy}
               onClick={() => run(() => act.claim(f.id))}
-              data-tour="firing-accept"
               className="kc-key kc-key--block kc-key--sub kc-key--fire kc-key--lg"
             >
               {proposed ? 'Accept & take this firing' : 'Take this firing'}
@@ -301,7 +300,7 @@ export default function FiringPage() {
       )}
 
       {/* Who's in */}
-      <section className="space-y-4" data-tour="firing-requests">
+      <section className="space-y-4">
         <h2 className="kc-title kc-title--sm">Who's in</h2>
         <article className="kc-plate kc-plate--pad space-y-2">
           <div className="flex items-baseline justify-between gap-2">
