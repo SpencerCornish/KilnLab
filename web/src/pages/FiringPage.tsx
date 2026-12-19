@@ -27,6 +27,9 @@ import type {
   TimestampField,
 } from '../lib/types'
 import { useLoad } from '../lib/useLoad'
+import { Explain, HelpLink } from '../components/help'
+import type { LinkKey } from '../copy/hints'
+import { requestBlock } from '../lib/blocked'
 import { CorrectTimeForm, LifecyclePanel, TIME_ROWS } from '../components/lifecycle'
 
 type SheetKind =
@@ -109,7 +112,7 @@ export default function FiringPage() {
   // one doesn't announce it (D61).
   const proposed = f.status === 'proposed'
   const fullAtAccept = f.fullness.display_pct >= 100
-  const unannounced = !f.announce && (f.status === 'scheduled' || f.status === 'on_hold')
+  const blockedKey = requestBlock(detail, me?.id)
   const canTakeOver = can.manage && !!f.managed_by && !can.unclaim
 
   return (
@@ -122,6 +125,7 @@ export default function FiringPage() {
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="kc-title">{firingTitle(f)}</h1>
           <StatusBadge status={f.status} />
+          <HelpLink k="status" />
         </div>
         <p className="kc-data">{formatDate(f.scheduled_date)}</p>
         <p className="kc-caption kc-caption--body">
@@ -183,17 +187,12 @@ export default function FiringPage() {
           </header>
           <div className="kc-plate__body kc-plate__body--tight">
             <FullnessBar fullness={f.fullness} large />
-            <p className="kc-caption kc-caption--body">
-              {f.requests_open
-                ? `Requests close ${formatWhen(f.requests_close_at, tz)} (${relative(f.requests_close_at)}).`
-                : proposed
-                  ? 'Requests open once a kiln master accepts this firing.'
-                  : unannounced
-                    ? 'It was full when it was accepted, so it isn’t taking requests.'
-                    : f.requests_closed_manually
-                      ? 'Requests closed by a kiln master.'
-                      : 'Requests are closed.'}
-            </p>
+            {f.requests_open && (
+              <p className="kc-caption kc-caption--body">
+                Requests close {formatWhen(f.requests_close_at, tz)} ({relative(f.requests_close_at)}).
+              </p>
+            )}
+            {blockedKey && <Explain k={blockedKey} />}
             {f.notes && <p className="kc-caption kc-caption--body whitespace-pre-wrap">{f.notes}</p>}
           </div>
         </section>
@@ -231,6 +230,7 @@ export default function FiringPage() {
               <span className="kc-key__sub">You become responsible for this firing.</span>
             </button>
           )}
+          {canTakeOver && <HelpLink k="kmTakeOver" className="-mt-3" />}
           <LifecyclePanel
             detail={detail}
             options={options}
@@ -242,7 +242,7 @@ export default function FiringPage() {
           />
           {kmControls && (
             <div className="kc-keys kc-keys--grid">
-              {can.unclaim && <KmButton onClick={() => setSheet({ kind: 'unclaim' })} label="Drop this firing" sub="Hand it back to other kiln masters." />}
+              {can.unclaim && <KmButton onClick={() => setSheet({ kind: 'unclaim' })} label="Drop this firing" sub="Hand it back to other kiln masters." help="kmDrop" />}
               {can.change_profile && (
                 <KmButton
                   onClick={() => setSheet({ kind: 'changeProfile' })}
@@ -260,7 +260,7 @@ export default function FiringPage() {
                 <KmButton onClick={() => setSheet({ kind: 'reschedule' })} label="Reschedule" sub="Pick a different day." />
               )}
               {can.hold && (
-                <KmButton onClick={() => setSheet({ kind: 'hold' })} label="Put on hold" sub="Pause it; don't cancel." />
+                <KmButton onClick={() => setSheet({ kind: 'hold' })} label="Put on hold" sub="Pause it; don't cancel." help="kmHold" />
               )}
               {can.manage && (
                 <KmButton onClick={() => setSheet({ kind: 'fullness' })} label="Set fullness" sub="Override the calculated number." />
@@ -338,12 +338,19 @@ export default function FiringPage() {
   )
 }
 
-function KmButton({ label, sub, ...props }: { label: string; sub: string; onClick: () => void; disabled?: boolean }) {
-  return (
+function KmButton({ label, sub, help, ...props }: { label: string; sub: string; help?: LinkKey; onClick: () => void; disabled?: boolean }) {
+  const button = (
     <button {...props} className="kc-key kc-key--sub flex-1">
       {label}
       <span className="kc-key__sub">{sub}</span>
     </button>
+  )
+  if (!help) return button
+  return (
+    <div className="flex flex-col">
+      {button}
+      <HelpLink k={help} />
+    </div>
   )
 }
 

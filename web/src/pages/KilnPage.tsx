@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, Navigate, useParams, useSearchParams } from 'react-router'
+import { Explain, HelpLink } from '../components/help'
 import { Alert, firingTitle, kilnLabel, StatusBadge, STATUS_LABELS } from '../components/firing'
+import { openFiringLabel } from '../copy/hints'
 import { LifecyclePanel, STEP_LABELS } from '../components/lifecycle'
 import { firingActions, getFiring, getKilnView, getOptions } from '../lib/api'
 import { PageSpinner } from '../lib/session'
@@ -29,7 +31,7 @@ export function KilnPage() {
       {view.firings.length === 0 ? (
         <div className="kc-plate kc-plate--pad space-y-4 text-center">
           <p className="kc-title kc-title--sm">No active firing</p>
-          <p className="kc-caption kc-caption--body">Nothing is loading or running, and nothing scheduled starts within a day.</p>
+          <Explain k="kilnNoActive" />
           <Link to="/" className="kc-key kc-key--block kc-key--fire">
             See the schedule
           </Link>
@@ -97,6 +99,10 @@ export function KilnFiringPage() {
     }
   }
 
+  // Only kiln masters start a scheduled firing; everyone else gets the reason instead of the server's one-liner.
+  const memberAtScheduled = f.status === 'scheduled' && !detail.can.manage && detail.can.next_steps.length === 0
+  const onHold = f.status === 'on_hold'
+
   return (
     <div className="space-y-5">
       {done && (
@@ -114,7 +120,10 @@ export function KilnFiringPage() {
       <section className="kc-plate">
         <header className="kc-plate__head">
           <span className="kc-label kc-label--date">{formatDate(f.scheduled_date)}</span>
-          <StatusBadge status={f.status} />
+          <span className="flex items-center gap-2">
+            <StatusBadge status={f.status} />
+            <HelpLink k="status" />
+          </span>
         </header>
         <div className="kc-plate__body kc-plate__body--tight">
           <h1 className="kc-title kc-title--sm">{firingTitle(f)}</h1>
@@ -139,7 +148,17 @@ export function KilnFiringPage() {
           {busy ? 'Taking…' : 'Take this firing'}
         </button>
       )}
-      {!done && <LifecyclePanel detail={detail} options={options} source="kiln_qr" onDone={onDone} />}
+      {!done && memberAtScheduled && <Explain k="kilnScheduledMember" />}
+      {!done && onHold && !detail.can.release && <Explain k="kilnOnHoldMember" />}
+      {!done && onHold && detail.can.release && (
+        <>
+          <Explain k="kilnOnHoldKm" />
+          <Link to={`/firings/${f.id}`} className="kc-key kc-key--block kc-key--go">
+            {openFiringLabel}
+          </Link>
+        </>
+      )}
+      {!done && !memberAtScheduled && <LifecyclePanel detail={detail} options={options} source="kiln_qr" onDone={onDone} />}
       {done && detail.can.next_steps.length > 0 && (
         <button onClick={() => setDone(null)} className="kc-key kc-key--block">
           Next step

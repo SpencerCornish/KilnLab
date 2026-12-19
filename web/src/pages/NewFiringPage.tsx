@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router'
+import { HelpLink } from '../components/help'
 import { Alert, ConeSelect, Field, inputClass, ShareInput } from '../components/firing'
 import { createFiring, getOptions } from '../lib/api'
 import { PageSpinner, useSession } from '../lib/session'
@@ -247,14 +248,15 @@ function ProposeForm({ options }: { options: Options }) {
                 {blackouts
                   .map((b) => (b.start_date === b.end_date ? b.start_date : `${b.start_date}–${b.end_date}`))
                   .join(', ')}
-                .
+                . <HelpLink k="blackout" />
               </>
             )}
             {booked.length > 0 && (
               <>
                 {' '}
                 Booked (firing and cooling day):{' '}
-                {booked.map((b) => `${formatDate(b.start_date)}–${formatDate(b.end_date)}`).join(', ')}.
+                {booked.map((b) => `${formatDate(b.start_date)}–${formatDate(b.end_date)}`).join(', ')}.{' '}
+                <HelpLink k="booked" />
               </>
             )}
           </span>
@@ -280,7 +282,8 @@ function ProposeForm({ options }: { options: Options }) {
 
       {waiting && (
         <Alert kind="info">
-          A matching firing is waiting for more work. Your proposal will join it and move it to the day you pick.
+          A matching firing is waiting for more work. Your proposal will join it and move it to the day you pick.{' '}
+          <HelpLink k="waitingNote" />
         </Alert>
       )}
 

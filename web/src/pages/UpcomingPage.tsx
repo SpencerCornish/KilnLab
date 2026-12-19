@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { UpcomingCalendar } from '../components/calendar'
+import { HelpLink, HowItWorks } from '../components/help'
 import { Alert, firingTitle, FullnessBar, StatusBadge } from '../components/firing'
 import { getUpcoming } from '../lib/api'
 import { PageSpinner, useSession } from '../lib/session'
@@ -31,6 +32,8 @@ export default function UpcomingPage() {
           {!me && ' You’ll sign in with Discord or Slack.'}
         </p>
       </section>
+
+      <HowItWorks collapsed={!!me} />
 
       <div className="kc-keys">
         <Link to="/firings/new" className="kc-key kc-key--block kc-key--fire">
@@ -99,6 +102,8 @@ function PublicFiringCard({ firing: f, tz }: { firing: PublicFiring; tz: string 
             />
             <p className="kc-caption kc-caption--body">
               {f.full ? 'Full' : f.requests_open ? `Requests close ${formatWhen(f.requests_close_at, tz)}` : 'Requests closed'}
+              {f.full && ' · '}
+              {f.full && <HelpLink k="full" />}
             </p>
             {f.requests_open ? (
               <Link to={`/firings/${f.id}?request=1`} className="kc-key kc-key--block kc-key--fire">
