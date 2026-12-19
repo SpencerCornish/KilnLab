@@ -109,7 +109,7 @@ export const explain: Record<ExplainKey, ExplainCopy> = {
     help: 'private',
   },
   kilnScheduledMember: {
-    text: `Only kiln masters are allowed to start the kiln. Once it's going, approved users can unload.`,
+    text: `Only kiln masters are allowed to start the kiln. Once it's going, anyone with work in the firing can mark it unloaded.`,
     more: 'Unloading',
     help: 'unload',
   },
@@ -121,7 +121,7 @@ export const openFiringLabel = 'Open the firing'
 export const howItWorksTitle = 'How it works'
 
 export const howItWorks: { title: string; body: string }[] = [
-  { title: 'Check the Schedule', body: `See what's firing and how full each firing is.` },
+  { title: 'Check the schedule', body: `See what's firing and how full each firing is.` },
   {
     title: 'Request a firing',
     body: `Request space in a firing that has room, or propose a new one. Requests close {request_cutoff_hours} hours before the firing is scheduled.`,

@@ -55,11 +55,11 @@ export const posters: Record<
   },
   kiln: {
     title: 'Kiln check-in',
-    tagline: 'Kiln masters: START FIRING · Everyone else: Mark as unloaded when complete',
+    tagline: 'Kiln masters: START FIRING · Your work inside: Mark as unloaded when complete',
     steps: [
       'Scan the code with your phone camera.',
       'Kiln masters: tap START FIRING once the kiln is on.',
-      'Everyone else: tap Unloaded when you’ve emptied a cool kiln.',
+      'Work in this firing? Tap Unloaded when you’ve emptied a cool kiln.',
     ],
   },
 }

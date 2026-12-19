@@ -52,7 +52,7 @@ export const sections: Record<HelpKey, Section> = {
     body: `- **See what's firing** on [Upcoming](/upcoming).
 - **Want to join a firing?** Tap **Request space**.
 - **No existing firings?** **Propose a firing**.
-- **At the kiln,** kiln masters start firings. Anyone can mark it as unloaded.
+- **At the kiln,** kiln masters start firings. Anyone with work in the firing can mark it as unloaded.
 - **Watch your DMs.** The bot will send you updates. [Not getting them?](/help#turn-on-dms)`,
   },
 
@@ -82,7 +82,7 @@ Requests close **{request_cutoff_hours} hours** before the firing's day to allow
   propose: {
     title: 'Propose a firing',
     summary: 'Pick a kiln, a firing profile and a day, at least {min_notice_hours} hours ahead.',
-    body: `Tap **Propose a firing**, choose the kiln and a **firing profile** (most common firings have existing presets. Pick **Other** for something custom), then choose the day and describe your work.`,
+    body: `Tap **Propose a firing**, choose the kiln and a **firing profile** (most common firings have a preset; pick **Other** for something custom), then choose the day and describe your work.`,
   },
   private: {
     title: 'Who sees a proposal',
@@ -91,7 +91,7 @@ Requests close **{request_cutoff_hours} hours** before the firing's day to allow
   },
   kilnDays: {
     title: 'Kiln days',
-    summary: 'A firing blocks day-of, and the day after to cool and unload.',
+    summary: 'A firing blocks its day, plus the day after to cool and unload.',
     body: `Firings on one kiln are at least two days apart to allow for cooling and unloading. **Blackout days** (maintenance, events) can't be booked.`,
   },
   waiting: {
@@ -101,19 +101,19 @@ Requests close **{request_cutoff_hours} hours** before the firing's day to allow
   },
 
   kiln: {
-    title: 'Scanning the kiln QR Code',
+    title: 'Scanning the kiln QR code',
     summary: "Scan the QR code next to the kiln to access the kiln's actions.",
-    body: `Kiln masters can start the kiln, and everyone else can use it to mark it unloaded.`,
+    body: `Kiln masters can start the kiln, and anyone with work in the firing can use it to mark it unloaded.`,
   },
   unload: {
     title: 'Unloading',
-    summary: 'Anyone can mark the kiln as unloaded, even before the estimate.',
+    summary: 'Anyone with work in the firing can mark it as unloaded, even before the estimate.',
     body: `Everyone in the firing gets a DM that their work is ready when this happens. The cooling times are only estimates, so **check the kiln yourself** and never unload it hot.`,
   },
 
   notifications: {
     title: 'Notifications you will receive',
-    summary: 'A DM when your proposal or request is decided, changes to the firing, or when the firing is complete and your work is ready.',
+    summary: 'A DM when your proposal or request is decided, when the firing changes, or when it\'s complete and your work is ready.',
     body: `Each firing also gets one post in the studio channel.`,
   },
   dms: {
@@ -152,11 +152,11 @@ Still nothing? Ask an admin for help.`,
     title: 'Owning a firing',
     summary: 'When a kiln master accepts a proposal, they are responsible for managing that firing.',
     body: `- **Accept & take** announces it and DMs the proposer. **Decline** needs a reason, which they're sent.
-- **Drop** it before it starts if you can't run it. The firing will stay open but you must find another kiln master to **Take over**.`,
+- **Drop** it before it starts if you can't run it. The firing stays open and every kiln master is told automatically, but make sure one of them will **Take over**.`,
   },
   kmRequests: {
     title: 'Deciding requests',
-    summary: 'Kiln Masters get a DM for each request.',
+    summary: 'Kiln masters get a DM for each request.',
     body: `Warnings (wrong cone, may not fit) are advice, and may be incorrect. Requests close **{request_cutoff_hours} hours** before the day, and you're nudged if the firing is under {underfilled_threshold_pct}% full.`,
   },
   kmStart: {
@@ -169,7 +169,7 @@ Still nothing? Ask an admin for help.`,
   kmFix: {
     title: 'Fixing recorded times',
     summary: 'Forgot to tap START? Correct it on the firing page.',
-    body: `Can be corrected for ~7 days. A new start time recalculates the cool-down, and resends reminders if needed.`,
+    body: `Times can be corrected for up to 7 days. A new start time recalculates the cool-down, and resends reminders if needed.`,
   },
   kmHold: {
     title: 'Hold, release, reschedule, cancel',
@@ -187,9 +187,9 @@ Still nothing? Ask an admin for help.`,
 /** Only terms without their own section above. */
 export const glossary: { term: string; definition: string }[] = [
   { term: 'Owner', definition: `The kiln master running a firing.` },
-  { term: 'Announced', definition: `Accepted and posted firing, visible on Upcoming and takes requests from others.` },
+  { term: 'Announced', definition: `An accepted and posted firing. It's visible on Upcoming and takes requests from others.` },
   { term: 'Firing profile', definition: `A kiln preset with a type, cone and rough times.` },
-  { term: 'Ready to unload', definition: `The kiln is probably cool at this point, and is probably ready to unload.` },
+  { term: 'Ready to unload', definition: `The kiln is probably cool by now and ready to unload.` },
   { term: 'Blackout', definition: `A day a kiln can't be booked, due to maintenance, special events, etc.` },
 ]
 
@@ -200,8 +200,8 @@ export const glossary: { term: string; definition: string }[] = [
 export const statusGuide: { status: FiringStatus; text: string; branch?: boolean }[] = [
   { status: 'proposed', text: `Waiting for review.` },
   { status: 'declined', text: `Not accepted, with a reason.`, branch: true },
-  { status: 'scheduled', text: `Accepted and booked, announced.` },
-  { status: 'on_hold', text: `Too small to run yet; another proposal from someone else or increase in volume will reset to proposed.`, branch: true },
+  { status: 'scheduled', text: `Accepted, booked and announced.` },
+  { status: 'on_hold', text: `Too small to run yet; another proposal from someone else or an increase in volume will reset to proposed.`, branch: true },
   { status: 'cancelled', text: `Called off by a kiln master.`, branch: true },
   { status: 'firing', text: `The kiln is on and firing pottery.` },
   { status: 'cooling', text: `The kiln is cooling down.` },
@@ -246,7 +246,7 @@ export const diagrams = {
     { when: 'You', what: 'START FIRING at the kiln' },
     { when: 'Auto', what: 'Cooling starts' },
     { when: 'Auto', what: 'DM: cooled, ready to unload' },
-    { when: 'Anyone', what: 'Unloaded: ready for pickup' },
+    { when: 'Members', what: 'Unloaded: ready for pickup' },
   ],
 }
 
@@ -261,7 +261,7 @@ export const faq: { q: string; a: string }[] = [
   },
   {
     q: `Can I unload early?`,
-    a: `Yes, if the kiln is actually cool. The time is only an estimate so please be careful!`,
+    a: `Yes, if the kiln is actually cool. The time is only an estimate, so please be careful!`,
   },
   {
     q: `Why can't I pick a certain day?`,
