@@ -185,7 +185,7 @@ baseline is frozen and changes are incremental migrations (O1).
 | P2 | `/api/public/rules`, `/help` page, header "?" | ⬜ |
 | P3 | "What's this?" links, blocked-state explanations, "How it works" | ⬜ |
 | P4 | Tour engine + `member`/`km`/`propose`/`kiln` tours | ⬜ |
-| P5 | Admin go-live checklist, QR poster captions | ⬜ |
+| P5 | Admin go-live checklist, QR poster captions | ✅ |
 | P6 | KM cheat sheet, walkthrough, `docs/ADMIN_GUIDE.md` | ⬜ |
 
 ---

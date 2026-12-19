@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import { checklist, checklistHeading } from '../copy/admin'
+import { readiness } from '../lib/readiness'
 import { Link, Navigate } from 'react-router'
 import { Alert } from '../components/firing'
-import { getNotificationLog, listUsers, signOutUser, updateUser } from '../lib/api'
+import { getNotificationLog, getSettings, listUsers, signOutUser, updateUser } from '../lib/api'
 import { PageSpinner, useSession } from '../lib/session'
 import { relative } from '../lib/time'
 import type { AdminUser, OutboxItem } from '../lib/types'
@@ -13,6 +15,7 @@ export function AdminIndexPage() {
   return (
     <div className="space-y-4">
       <h1 className="kc-title">Admin</h1>
+      <GoLiveChecklist />
       <Link to="/admin/users" className="kc-key kc-key--block">
         People
       </Link>
@@ -24,6 +27,70 @@ export function AdminIndexPage() {
       </Link>
       <NotificationLogSection />
     </div>
+  )
+}
+
+const QR_TICK_KEY = 'kilnlab.qrPrinted'
+
+function GoLiveChecklist() {
+  const { data } = useLoad(getSettings, [])
+  const [qr, setQr] = useState(() => localStorage.getItem(QR_TICK_KEY) === '1')
+  if (!data) return null // quiet while loading or if it fails: the rest of /admin still works
+  const items = readiness(data, qr)
+  const done = items.filter((i) => i.ok).length
+  const toggleQr = () => {
+    const next = !qr
+    setQr(next)
+    if (next) localStorage.setItem(QR_TICK_KEY, '1')
+    else localStorage.removeItem(QR_TICK_KEY)
+  }
+  return (
+    <section className="kc-plate kc-plate--pad space-y-3" aria-labelledby="golive-title">
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="golive-title" className="kc-title kc-title--sm">
+          {checklistHeading.title}
+        </h2>
+        <span className={`kc-tag ${done === items.length ? 'kc-tag--go' : 'kc-tag--flag'}`}>
+          {done} {checklistHeading.progress} {items.length}
+        </span>
+      </div>
+      {done === items.length && <p className="kc-caption kc-caption--body">{checklistHeading.done}</p>}
+      <ul className="space-y-2">
+        {items.map((i) => (
+          <li key={i.id} className="flex min-h-12 items-start gap-3">
+            {i.id === 'qr' ? (
+              <input
+                type="checkbox"
+                checked={qr}
+                onChange={toggleQr}
+                aria-label={checklist.qr.label}
+                className="mt-1 h-6 w-6 shrink-0"
+              />
+            ) : (
+              <span className={`kc-tag shrink-0 ${i.ok ? 'kc-tag--go' : 'kc-tag--stop'}`} aria-hidden>
+                {i.ok ? '✓' : '!'}
+              </span>
+            )}
+            <div className="min-w-0 space-y-1">
+              <p className="kc-label">
+                {checklist[i.id].label}
+                <span className="sr-only">{i.ok ? ' (done)' : ' (to do)'}</span>
+              </p>
+              {!i.ok && (
+                <p className="kc-caption kc-caption--body">
+                  {checklist[i.id].fix}{' '}
+                  {i.to && (
+                    <Link to={i.to} className="underline">
+                      {checklistHeading.fixLink}
+                    </Link>
+                  )}
+                </p>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 

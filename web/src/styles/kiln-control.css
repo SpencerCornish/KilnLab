@@ -330,4 +330,11 @@ a.kc-plate, .kc-plate--link { display: block; color: inherit; text-decoration: n
   body { background: #fff; }
   main { padding: 0; }
   .kc-plate { background: #fff; break-inside: avoid; }
+  /* One poster per page; sized to fit both A4 and Letter with margin. */
+  @page { margin: 12mm; }
+  .kc-poster { border: 0; break-after: page; break-inside: avoid; padding: 0; }
+  .kc-poster:last-of-type { break-after: auto; }
+  .kc-poster .kc-title { font-size: 2.25rem; }
+  .kc-poster .kc-caption { font-size: 1.25rem; }
+  .kc-poster__qr { width: 90mm; }
 }
