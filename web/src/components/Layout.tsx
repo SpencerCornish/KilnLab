@@ -21,7 +21,7 @@ export default function Layout() {
               Sign in
             </Link>
           )}
-          <Link to="/help" className="kc-key kc-key--sm kc-key--icon" aria-label="Help">
+          <Link to="/help" className="kc-key kc-key--sm kc-key--icon kc-header__help" aria-label="Help">
             ?
           </Link>
         </div>

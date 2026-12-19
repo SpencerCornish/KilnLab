@@ -277,6 +277,13 @@ a.kc-plate, .kc-plate--link { display: block; color: inherit; text-decoration: n
 }
 .kc-header a { color: inherit; text-decoration: none; }
 .kc-header__brand { display: flex; align-items: center; gap: var(--space-2); font: 600 20px/22px var(--font-display); letter-spacing: .07em; text-transform: uppercase; }
+/* "?" help key on the dark bar: outlined so it reads on black and doesn't compete with Sign in. */
+.kc-header .kc-header__help {
+  background: transparent; color: var(--panel-raised); border-color: var(--bezel-muted);
+  box-shadow: none; font-size: 24px; line-height: 1; letter-spacing: 0;
+}
+.kc-header .kc-header__help:hover, .kc-header .kc-header__help:focus-visible { border-color: var(--panel-raised); }
+.kc-header .kc-header__help:active { transform: translateY(1px); box-shadow: none; }
 .kc-header__user { display: flex; min-width: 0; align-items: center; gap: var(--space-2); }
 .kc-header__name { flex: 0 1 auto; min-width: 0; max-width: 9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 16px/22px var(--font-mono); text-transform: uppercase; }
 .kc-avatar { border-radius: var(--radius-lamp); object-fit: cover; }
