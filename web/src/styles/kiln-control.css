@@ -285,6 +285,62 @@ a.kc-plate, .kc-plate--link { display: block; color: inherit; text-decoration: n
   font: 400 24px/1 var(--font-mono); color: var(--ink-muted);
 }
 .kc-disclose[open] > summary::after { content: "−"; }
+/* Help diagrams: small, drawn with tokens only. Labels come from copy/help.ts. */
+.kc-diagram { margin: var(--space-4) 0 0; }
+.kc-steps { display: flex; align-items: stretch; gap: 2px; }
+.kc-steps__step {
+  display: flex; flex: 1 1 0; min-width: 0; flex-direction: column; gap: 2px; padding: 6px 8px;
+  background: var(--panel-raised); border: 1px solid var(--ink); border-radius: var(--radius-key);
+}
+.kc-steps__title { font: 600 13px/16px var(--font-display); letter-spacing: .05em; text-transform: uppercase; }
+.kc-steps__note { font: 500 12px/15px var(--font-sans); color: var(--ink-muted); }
+.kc-steps__join { flex: none; align-self: center; padding: 0 2px; font: 400 18px/1 var(--font-mono); color: var(--ink-muted); }
+
+.kc-life { margin: 0 0 0 7px; padding: 0; list-style: none; border-left: 2px solid var(--rule); }
+.kc-life > li { position: relative; padding: 0 0 var(--space-4) 16px; }
+.kc-life > li:last-child { padding-bottom: 0; }
+.kc-life__step::before {
+  content: ""; position: absolute; left: -7px; top: 6px; width: 12px; height: 12px;
+  background: var(--panel-raised); border: 2px solid var(--ink); border-radius: 50%;
+}
+.kc-life__branch { padding-left: 40px !important; }
+.kc-life__branch::before { content: "↳"; position: absolute; left: 16px; top: 0; font: 400 18px/24px var(--font-mono); color: var(--ink-muted); }
+.kc-life__text { margin-top: 2px; font-size: 14px; line-height: 19px; }
+
+.kc-days { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+.kc-days__day {
+  display: flex; min-height: 76px; flex-direction: column; gap: 3px; padding: 4px 5px;
+  border: 1px solid var(--rule); border-radius: var(--radius-key);
+}
+.kc-days__name { font: 400 13px/16px var(--font-mono); color: var(--ink-muted); text-transform: uppercase; }
+.kc-days__chip { display: block; width: 17px; height: 15px; background: var(--kiln-orange); border-radius: var(--radius-key); }
+.kc-days__label { width: fit-content; margin-top: auto; font: 600 12px/15px var(--font-sans); }
+.kc-days__day[data-kind="blackout"] .kc-days__label, .kc-days__day[data-kind="blackout"] .kc-days__name { padding: 0 2px; background: var(--panel); }
+.kc-days__day[data-kind="cool"] { background: color-mix(in srgb, var(--readout-amber) 22%, transparent); }
+.kc-days__day[data-kind="next"] { border: 2px dashed var(--ink); }
+.kc-days__day[data-kind="blackout"] { background: repeating-linear-gradient(135deg, transparent 0 6px, var(--rule) 6px 7px); }
+
+.kc-share { display: flex; align-items: center; gap: var(--space-4); }
+.kc-share__kiln {
+  display: flex; width: 104px; flex: none; flex-direction: column; gap: 3px; padding: 4px;
+  background: var(--bezel); border: 1px solid var(--ink); border-radius: var(--radius-key);
+}
+.kc-share__shelf { display: flex; height: 22px; align-items: center; justify-content: center; background: var(--segment-off); }
+.kc-share__shelf[data-yours] {
+  background: var(--kiln-orange); color: var(--on-fill);
+  font: 600 11px/1 var(--font-display); letter-spacing: .05em; text-transform: uppercase;
+}
+.kc-share__caption { min-width: 0; flex: 1; font-size: 14px; line-height: 19px; }
+
+.kc-timeline { margin: 0 0 0 6px; padding: 0; list-style: none; border-left: 2px solid var(--rule); }
+.kc-timeline > li { position: relative; display: flex; gap: var(--space-2); padding: 0 0 var(--space-2) 16px; align-items: baseline; }
+.kc-timeline > li:last-child { padding-bottom: 0; }
+.kc-timeline > li::before {
+  content: ""; position: absolute; left: -6px; top: 5px; width: 10px; height: 10px; background: var(--ink); border-radius: 50%;
+}
+.kc-timeline__when { width: 4.25rem; flex: none; font: 400 13px/19px var(--font-mono); color: var(--ink-muted); text-transform: uppercase; }
+.kc-timeline__what { font-size: 14px; line-height: 19px; }
+
 /* "?" help key on the dark bar: outlined so it reads on black and doesn't compete with Sign in. */
 .kc-header .kc-header__help {
   background: transparent; color: var(--panel-raised); border-color: var(--bezel-muted);

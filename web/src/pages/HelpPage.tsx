@@ -1,8 +1,9 @@
 import { useEffect, useMemo } from 'react'
 import { useLocation } from 'react-router'
-import { Alert, StatusBadge } from '../components/firing'
+import { Alert } from '../components/firing'
+import { KilnDays, KmDay, Lifecycle, ShareKiln, Steps } from '../components/helpDiagrams'
 import { Copy } from '../copy/Copy'
-import { chapters, faq, glossary, intro, sections, startByCommunity, statusGuide, type Chapter } from '../copy/help'
+import { chapters, diagrams, faq, glossary, intro, sections, startByCommunity, type Chapter } from '../copy/help'
 import type { CopyVars } from '../copy/format'
 import { HELP, type HelpKey } from '../help/anchors'
 import { getRules } from '../lib/api'
@@ -57,16 +58,13 @@ export default function HelpPage() {
           ))}
         </dl>
       )}
-      {key === 'statuses' && (
-        <ul className="space-y-2">
-          {statusGuide.map((s) => (
-            <li key={s.status} className="flex flex-wrap items-center gap-2">
-              <StatusBadge status={s.status} label={s.status === 'on_hold' ? 'Waiting for more work' : undefined} />
-              <Copy text={s.text} vars={vars} className="min-w-0 flex-1" />
-            </li>
-          ))}
-        </ul>
-      )}
+      {key === 'statuses' && <Lifecycle vars={vars} />}
+      {key === 'request' && <Steps steps={diagrams.request} />}
+      {key === 'private' && <Steps steps={diagrams.privacy} />}
+      {key === 'waiting' && <Steps steps={diagrams.waiting} joiners={['+', '=']} />}
+      {key === 'kilnDays' && <KilnDays />}
+      {key === 'share' && <ShareKiln vars={vars} />}
+      {key === 'kmStart' && <KmDay vars={vars} />}
       {key === 'faq' && (
         <div>
           {faq.map((f) => (

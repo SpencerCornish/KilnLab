@@ -14,6 +14,9 @@ On `/help`, each section shows only its **title** and one-line **summary** until
 so it answers the question by itself, and keep the body to the details. Chapters (and their order) are the `chapters`
 list at the top of `help.ts`.
 
+The small diagrams take their labels from `diagrams` and `statusGuide` in `help.ts`. Keep diagram labels to a few
+words; they sit in narrow boxes on a phone.
+
 ## Markup (in any string)
 
 - A blank line starts a new paragraph.

@@ -136,7 +136,7 @@ Still nothing? Ask an admin; they can see whether the bot tried.`,
 
   statuses: {
     title: 'Statuses',
-    summary: 'What each coloured label on a firing means.',
+    summary: 'What each coloured label means, in the order a firing goes through them.',
     body: '',
   },
   glossary: {
@@ -196,17 +196,62 @@ export const glossary: { term: string; definition: string }[] = [
   { term: 'Blackout', definition: `A day a kiln can't be booked.` },
 ]
 
-/** One line per status, shown beside the real status label. Order is the usual life of a firing. */
-export const statusGuide: { status: FiringStatus; text: string }[] = [
+/**
+ * The life of a firing, drawn as a diagram in "Statuses". Main steps run top to bottom; a `branch` is a side exit
+ * drawn under the step before it. One line each, shown beside the real status label.
+ */
+export const statusGuide: { status: FiringStatus; text: string; branch?: boolean }[] = [
   { status: 'proposed', text: `Waiting for a kiln master. Only the proposer and kiln masters see it.` },
+  { status: 'declined', text: `Not accepted, with a reason.`, branch: true },
   { status: 'scheduled', text: `Accepted and booked.` },
-  { status: 'on_hold', text: `Too small to run yet; a matching proposal brings it back.` },
+  { status: 'on_hold', text: `Too small to run yet; a matching proposal brings it back.`, branch: true },
+  { status: 'cancelled', text: `Called off by a kiln master.`, branch: true },
   { status: 'firing', text: `The kiln is on. Leave it alone.` },
   { status: 'cooling', text: `The kiln is off and cooling.` },
   { status: 'completed', text: `Unloaded and ready for pickup.` },
-  { status: 'cancelled', text: `Called off by a kiln master.` },
-  { status: 'declined', text: `A proposal that wasn't accepted.` },
 ]
+
+/** Labels for the small diagrams on the help page. Keep each label to a few words. */
+export const diagrams = {
+  /** Request space: steps left to right. */
+  request: [
+    { title: 'You ask', note: 'Request space' },
+    { title: 'A kiln master decides', note: 'usually within a day' },
+    { title: 'You get a DM', note: 'approved or declined' },
+  ],
+  /** Who sees a proposal. */
+  privacy: [
+    { title: 'Proposed', note: 'you and the kiln masters' },
+    { title: 'Accepted', note: 'announced to everyone' },
+  ],
+  /** Waiting for more work: two firings become one. */
+  waiting: [
+    { title: 'Waiting firing', note: 'cone 10 glaze, old day' },
+    { title: 'Your proposal', note: 'cone 10 glaze, Friday' },
+    { title: 'Back on', note: 'Friday, your work in' },
+  ],
+  /** Kiln days: a four-day strip. */
+  kilnDays: {
+    days: ['Mon', 'Tue', 'Wed', 'Thu'],
+    fire: 'Fires',
+    cool: 'Cools',
+    next: 'Next firing can go here',
+    blackout: 'Blackout',
+  },
+  /** Share: a kiln with four shelves, one of them yours. */
+  share: {
+    yours: 'Your work',
+    caption: `One shelf of four is about **25%**. Two shelves, about **50%**.`,
+  },
+  /** For kiln masters: the firing day, top to bottom. */
+  kmDay: [
+    { when: '{day_reminder_hour}:00', what: 'Reminder DM' },
+    { when: 'You', what: 'START FIRING at the kiln' },
+    { when: 'Auto', what: 'Cooling starts' },
+    { when: 'Auto', what: 'DM: cooled, ready to unload' },
+    { when: 'Anyone', what: 'Unloaded: ready for pickup' },
+  ],
+}
 
 export const faq: { q: string; a: string }[] = [
   {
