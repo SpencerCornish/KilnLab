@@ -12,7 +12,7 @@ Product spec: [KILN_APP_SPEC.md](KILN_APP_SPEC.md).
 The structure follows BookLab, with current dependency versions.
 
 - **Backend:** Go 1.27 (`cmd/server`, `cmd/seed`, plus `internal/{api,auth,config,db,firing,ical,jobs,notify,policy,webembed}`), chi router
-- **Database:** PostgreSQL 18 via pgx. A single clean baseline migration is embedded and run on startup (golang-migrate). Queries are generated with **sqlc** from `internal/db/queries/*.sql`. The app is still pre-production, so schema changes replace the baseline and databases are reset; there is no migration path for old data yet.
+- **Database:** PostgreSQL 18 via pgx. Numbered migrations (`internal/db/migrations/00N_*.sql`) are embedded and run on startup (golang-migrate). `001_initial` is frozen: never edit an applied migration, add a new `00N_` file instead. Queries are generated with **sqlc** from `internal/db/queries/*.sql`.
 - **Frontend:** React 19 + TypeScript 7 SPA (Vite 8, Tailwind 4, react-router 8), embedded into the Go binary
 - **Auth:** Discord OAuth2 (ArtLab guild membership + Kiln Master role) and Sign in with Slack (OIDC, BMS workspace check), using `golang.org/x/oauth2`. Sessions are stored in the DB behind a cookie, with double-submit CSRF. With the bot tokens set, membership and the Kiln Master role are re-checked every hour, and people who have left are signed out.
 - **Deploy:** one Docker image plus Postgres (`docker-compose.prod.yml`) behind a TLS reverse proxy
@@ -33,8 +33,7 @@ make setup           # creates .env (DEV_LOGIN=true) and installs web deps
 make dev             # Postgres on :5433, API on :8080, Vite on :5173
 ```
 
-Run `make seed` once for sample users, per-kiln firing profiles, and firings in various states. If the
-schema has changed, run `make db-reset` first — it drops the dev Postgres volume and recreates it. With
+Run `make seed` once for sample users, per-kiln firing profiles, and firings in various states. `make db-reset` drops the dev Postgres volume and recreates it (dev only; never run it against real data). Schema changes are new `00N_` migration files, applied on startup. With
 `NOTIFICATIONS_DRY_RUN=true` (the default in `.env.example`), Discord and Slack messages are written to
 the server log instead of being sent; admins can also see them on `/admin`. With `DEV_LOGIN=true`, sign
 in as one of the seeded users (Kim the kiln master, Sam, Alice, Bob on BMS, Carol) by typing their name.
@@ -57,20 +56,15 @@ Dev Postgres listens on host port **5433**, so it can run alongside BookLab's on
 - `/upcoming` (the wheel QR) and `/calendar.ics` are public.
 - Admins edit studio settings, kilns, and per-kiln firing profiles on `/admin/settings`, and print the wheel and kiln QR codes from `/admin/qr`. Set `APP_BASE_URL` to the real address first, since the codes encode it.
 
+### Guides for the studio
+
+- [docs/ADMIN_GUIDE.md](docs/ADMIN_GUIDE.md): every admin setting, the timing cascades, profiles, blackouts, QR codes, the outbox, roles, and the go-live checklist.
+- [docs/rollout/KM_CHEAT_SHEET.md](docs/rollout/KM_CHEAT_SHEET.md): a one-page printable guide for kiln masters.
+- [docs/rollout/KM_WALKTHROUGH.md](docs/rollout/KM_WALKTHROUGH.md): a 20-minute live session agenda on seed data, with a feedback checklist. Index: [docs/rollout/](docs/rollout/README.md).
+
 ## Setting up Discord and Slack
 
-**Discord (ArtLab)**: https://discord.com/developers/applications
-1. Create an application. Under **OAuth2**, add the redirect `https://<APP_BASE_URL>/api/auth/discord/callback`.
-2. Copy the Client ID and Secret into `DISCORD_CLIENT_ID` and `DISCORD_CLIENT_SECRET`.
-3. Enable Developer Mode in Discord, then right-click to copy IDs: the server → `ARTLAB_GUILD_ID`, the Kiln Master role → `DISCORD_KILN_MASTER_ROLE_ID`.
-4. Notifications: under **Bot**, copy the token into `DISCORD_BOT_TOKEN`. Invite the bot (OAuth2 → URL Generator, scope `bot`) with **Send Messages, Embed Links, Create Public Threads, Send Messages in Threads, Read Message History**. Put the channel ID in `DISCORD_CHANNEL_ID`. Members only get DMs if they allow DMs from server members.
-
-**Slack (BMS)**: https://api.slack.com/apps
-1. Create an app in the BMS workspace. Under **OAuth & Permissions**, add the redirect `https://<APP_BASE_URL>/api/auth/slack/callback`.
-2. User token scopes: `openid profile email`. Bot token scopes: `users:read` (guest check at login), `chat:write` and `im:write` (notifications). Invite the bot to the notifications channel (`/invite @YourApp`) and put the channel ID in `SLACK_CHANNEL_ID`.
-3. Install the app to the workspace. Set `SLACK_CLIENT_ID`, `SLACK_CLIENT_SECRET`, `SLACK_BOT_TOKEN`, and `SLACK_TEAM_ID` (the `T…` ID).
-
-**Admins**: set `ADMIN_USER_IDS` to your provider ID, e.g. `discord:123456789012345678`. You can also find it by signing in once and running `SELECT provider, provider_user_id FROM accounts;`.
+See [docs/OPERATIONS.md](docs/OPERATIONS.md#discord-and-slack-setup).
 
 ## Production
 
@@ -78,6 +72,8 @@ Dev Postgres listens on host port **5433**, so it can run alongside BookLab's on
 cp .env.example .env    # fill in real values; set DEV_LOGIN=false, APP_BASE_URL=https://…
 docker compose -f docker-compose.prod.yml up -d --build
 ```
+
+Upgrades, backups and the env reference are in [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 The app binds to `127.0.0.1:8080`. Put Caddy or nginx in front for TLS. The server refuses to start if `DEV_LOGIN` is on while `APP_BASE_URL` is https.
 

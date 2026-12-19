@@ -183,3 +183,32 @@ func TestAdminSettings(t *testing.T) {
 		t.Fatalf("deactivated profile should not be offered: %v", opts["profiles"])
 	}
 }
+
+func TestPublicRules(t *testing.T) {
+	e := newFiringEnv(t)
+	anon := &apiClient{e: e, c: newClient(t)}
+	code, rules := anon.do("GET", "/api/public/rules", nil)
+	if code != http.StatusOK {
+		t.Fatalf("rules = %d", code)
+	}
+	want := []string{"timezone", "min_notice_hours", "request_cutoff_hours", "underfilled_threshold_pct",
+		"missed_start_grace_minutes", "missed_unload_grace_minutes", "escalation_grace_minutes",
+		"day_reminder_hour", "public_page_days_ahead", "auto_complete_hours"}
+	if len(rules) != len(want) {
+		t.Fatalf("want exactly %d fields, got %v", len(want), rules)
+	}
+	for _, k := range want {
+		if _, ok := rules[k]; !ok {
+			t.Errorf("missing %q in %v", k, rules)
+		}
+	}
+	// Changing a setting shows up (it's read live, not cached).
+	admin := e.loginWith("Ada", map[string]any{"admin": true})
+	cur := admin.mustDo("GET", "/api/admin/settings", nil, http.StatusOK)["settings"].(map[string]any)
+	cur["min_notice_hours"] = 24.0
+	admin.mustDo("PUT", "/api/admin/settings", cur, http.StatusOK)
+	_, rules = anon.do("GET", "/api/public/rules", nil)
+	if rules["min_notice_hours"] != 24.0 {
+		t.Fatalf("min_notice_hours = %v", rules["min_notice_hours"])
+	}
+}

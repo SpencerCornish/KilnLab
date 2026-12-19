@@ -1,5 +1,6 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { HelpLink } from './help'
 import { dayParts } from '../lib/time'
 import type { Firing, FiringStatus, FiringSummary, Fullness, Kiln, Options, Participant } from '../lib/types'
 
@@ -173,7 +174,10 @@ export function ShareInput({ value, onChange, kiln }: { value: number; onChange:
   return (
     <div className="space-y-2">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="kc-field__label kc-field__label--flush">How much of the kiln?</span>
+        <span className="flex flex-wrap items-center gap-x-2">
+          <span className="kc-field__label kc-field__label--flush">How much of the kiln?</span>
+          <HelpLink k="share" />
+        </span>
         <span className="kc-value">{value}%</span>
       </div>
       <div className="grid grid-cols-5 gap-2">

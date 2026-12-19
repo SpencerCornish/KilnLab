@@ -19,7 +19,7 @@ Read before starting work:
 - Mobile-first UI with large tap targets. Use the Kiln Control design system classes (`.kc-key`, `.kc-plate`, `.kc-input`, …) from `web/src/styles/kiln-control.css`; tokens live in `web/src/styles/tokens.css`. The reference spec is in `kiln-control/`.
 
 ## Workflow
-- **The app is pre-production and uses a single clean schema baseline.** Change `internal/db/migrations/001_initial.up.sql` (and the down file), then `make sqlc`. Do not add incremental migrations yet; run `make db-reset` to rebuild the dev DB. Ask the owner before assuming data can be discarded.
+- **`001_initial` is frozen: the app is deployed.** Never edit an applied migration. Add a new `internal/db/migrations/00N_name.up.sql` + `.down.sql` pair (next number, forward-only in production), then `make sqlc`. `make db-reset` is dev-only (it wipes the local DB). Back up before a deploy that migrates; see [docs/OPERATIONS.md](docs/OPERATIONS.md).
 - Queries go in `internal/db/queries/*.sql`, then `make sqlc`.
 - `make dev`: DB on :5433, API on :8080, Vite on :5173. Use the dev login form (`DEV_LOGIN=true`) to sign in as any role.
 - `make seed`: sample users, per-kiln profiles and firings (names match the dev login form).
