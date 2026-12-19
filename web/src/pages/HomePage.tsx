@@ -42,7 +42,7 @@ export default function HomePage() {
       </section>
 
       <div className="kc-keys kc-keys--fill">
-        <Link to="/firings/new" className="kc-key kc-key--block kc-key--fire">
+        <Link to="/firings/new" data-tour="home-propose" className="kc-key kc-key--block kc-key--fire">
           + Propose a firing
         </Link>
         {me.roles.admin && (
@@ -80,6 +80,7 @@ function FiringList({
   /** Hide the cards behind a disclosure, e.g. for finished firings. */
   collapsed?: boolean
 }) {
+  const tourTarget = title === 'Upcoming firings' ? 'home-firings' : title === 'Waiting for a kiln master' ? 'home-waiting' : undefined
   const cards =
     firings.length === 0 ? (
       <p className="kc-caption kc-caption--body">{empty}</p>
@@ -99,7 +100,7 @@ function FiringList({
   }
 
   return (
-    <section className="space-y-4">
+    <section className="space-y-4" data-tour={tourTarget}>
       <h2 className="kc-title kc-title--sm">{title}</h2>
       {cards}
     </section>
