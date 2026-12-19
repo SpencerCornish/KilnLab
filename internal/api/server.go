@@ -86,6 +86,7 @@ func (s *Server) Handler() http.Handler {
 
 		r.Get("/health", s.handleHealth)
 		r.Get("/public/upcoming", s.handleUpcoming)
+		r.Get("/public/rules", s.handlePublicRules)
 
 		// Auth. start/callback are top-level browser navigations, not fetches.
 		r.Get("/auth/providers", s.handleAuthProviders)

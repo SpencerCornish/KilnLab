@@ -229,3 +229,33 @@ func (s *Server) handleCalendar(w http.ResponseWriter, r *http.Request) {
 		s.logger.Warn("calendar write failed", "error", err)
 	}
 }
+
+// publicRulesDTO is the studio's rules as anyone may read them: numbers only,
+// no names, channels or other settings. It fills the {placeholders} in /help.
+type publicRulesDTO struct {
+	Timezone                 string `json:"timezone"`
+	MinNoticeHours           int32  `json:"min_notice_hours"`
+	RequestCutoffHours       int32  `json:"request_cutoff_hours"`
+	UnderfilledThresholdPct  int32  `json:"underfilled_threshold_pct"`
+	MissedStartGraceMinutes  int32  `json:"missed_start_grace_minutes"`
+	MissedUnloadGraceMinutes int32  `json:"missed_unload_grace_minutes"`
+	EscalationGraceMinutes   int32  `json:"escalation_grace_minutes"`
+	DayReminderHour          int32  `json:"day_reminder_hour"`
+	PublicPageDaysAhead      int32  `json:"public_page_days_ahead"`
+	AutoCompleteHours        int32  `json:"auto_complete_hours"`
+}
+
+func (s *Server) handlePublicRules(w http.ResponseWriter, r *http.Request) {
+	st, err := s.queries.GetSettings(r.Context())
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, publicRulesDTO{
+		Timezone: st.Timezone, MinNoticeHours: st.MinNoticeHours, RequestCutoffHours: st.RequestCutoffHours,
+		UnderfilledThresholdPct: st.UnderfilledThresholdPct, MissedStartGraceMinutes: st.MissedStartGraceMinutes,
+		MissedUnloadGraceMinutes: st.MissedUnloadGraceMinutes, EscalationGraceMinutes: st.EscalationGraceMinutes,
+		DayReminderHour: st.DayReminderHour, PublicPageDaysAhead: st.PublicPageDaysAhead,
+		AutoCompleteHours: st.AutoCompleteHours,
+	})
+}

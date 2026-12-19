@@ -10,16 +10,21 @@ export default function Layout() {
           <img src="/favicon.svg" alt="" className="size-7" />
           KilnLab
         </Link>
-        {me ? (
-          <div className="kc-header__user">
-            {me.avatar_url && <img src={me.avatar_url} alt="" className="kc-avatar size-8" />}
-            <span className="kc-header__name">{me.display_name}</span>
-          </div>
-        ) : (
-          <Link to="/login" className="kc-key kc-key--sm kc-key--fire">
-            Sign in
+        <div className="flex min-w-0 items-center gap-2">
+          {me ? (
+            <div className="kc-header__user">
+              {me.avatar_url && <img src={me.avatar_url} alt="" className="kc-avatar size-8" />}
+              <span className="kc-header__name">{me.display_name}</span>
+            </div>
+          ) : (
+            <Link to="/login" className="kc-key kc-key--sm kc-key--fire">
+              Sign in
+            </Link>
+          )}
+          <Link to="/help" className="kc-key kc-key--sm kc-key--icon" aria-label="Help">
+            ?
           </Link>
-        )}
+        </div>
       </header>
       <main className="flex-1 px-4 py-5">
         <Outlet />
