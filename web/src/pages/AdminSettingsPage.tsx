@@ -1,3 +1,4 @@
+import { posters, posterFooter } from '../copy/admin'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate } from 'react-router'
 import { renderSVG } from 'uqr'
@@ -702,29 +703,40 @@ export function AdminQRPage() {
           </Alert>
         </div>
       )}
-      <QRCard title="Upcoming firings" subtitle="Scan to see firings and request space" url={`${base}/upcoming`} />
+      <QRPoster kind="wheel" url={`${base}/upcoming`} help={`${base}/help`} />
       {active.map((k) => (
-        <QRCard
+        <QRPoster
           key={k.id}
-          title={active.length > 1 ? `Kiln check-in · ${k.name}` : 'Kiln check-in'}
-          subtitle="Scan when loading, starting or unloading"
+          kind="kiln"
+          kilnName={active.length > 1 ? k.name : undefined}
           url={active.length > 1 ? `${base}/kiln?k=${k.id}` : `${base}/kiln`}
+          help={`${base}/help`}
         />
       ))}
     </div>
   )
 }
 
-function QRCard({ title, subtitle, url }: { title: string; subtitle: string; url: string }) {
+function QRPoster({ kind, kilnName, url, help }: { kind: 'wheel' | 'kiln'; kilnName?: string; url: string; help: string }) {
   const svg = renderSVG(url, { border: 2 })
+  const p = posters[kind]
   return (
-    <figure className="kc-plate kc-plate--pad break-inside-avoid space-y-2 text-center print:border-0">
-      <div className="mx-auto w-64 max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />
-      <figcaption>
-        <p className="kc-title kc-title--sm">{title}</p>
-        <p className="kc-caption kc-caption--body">{subtitle}</p>
-        <p className="kc-data break-all">{url}</p>
-      </figcaption>
+    <figure className="kc-plate kc-plate--pad kc-poster space-y-3 text-center">
+      <h2 className="kc-title">{kilnName ? `${p.title} · ${kilnName}` : p.title}</h2>
+      <p className="kc-caption kc-caption--body">{p.tagline}</p>
+      <div className="kc-poster__qr mx-auto w-64 max-w-full" dangerouslySetInnerHTML={{ __html: svg }} />
+      <ol className="mx-auto max-w-sm space-y-2 text-left">
+        {p.steps.map((s, i) => (
+          <li key={s} className="flex items-start gap-3">
+            <span className="kc-tag shrink-0">{i + 1}</span>
+            <span className="kc-caption kc-caption--body">{s}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="kc-caption kc-caption--body">
+        {posterFooter.stuck} <span className="kc-data break-all">{help}</span>
+      </p>
+      <p className="kc-data kc-muted break-all">{url}</p>
     </figure>
   )
 }
