@@ -41,6 +41,7 @@ _2026-12-14 M5 workflow rework: built in four PRs (#8 approval gate, #7 kiln day
 | M3 — Notifications | ✅ | Signed off 2026-11-11. Real bots still need owner tokens + channel IDs |
 | M4 — Jobs, public page, calendar, admin settings | ✅ | Signed off 2026-11-11 |
 | M5 — Workflow rework (D59–D67) | ⬜ | Planned 2026-12-14 from the owner's workflow review. Check in after each phase |
+| M6 — Onboarding, help & rollout | 🟡 | Planned 2026-12-19, see [plans/M6.md](plans/M6.md). Check in after each wave |
 | Stretch (§15) | ⬜ | Only after v1 and with owner's OK |
 
 The spec says to check in with the owner at the end of each milestone. Don't roll into the next one without that.
@@ -169,6 +170,23 @@ That needs `make db-reset`. Ask the owner before resetting the deployed instance
 | M5c | Auto-join a matching `on_hold` firing (kiln + type + cone): move it to the new date, re-arm, scheduled, proposer → approved request, notify | ✅ | D65 |
 | M5d | Cooled notice: thread reply + owner DM at `unloadable_at` | ✅ | D66 |
 | M5d | Silent auto-complete after the escalation + `auto_complete_hours` (setting, default 24) | ✅ | D67 |
+
+---
+
+## M6 — Onboarding, help & rollout
+
+Plan: [plans/M6.md](plans/M6.md). All help wording lives in `web/src/copy/` (see its README). From launch the schema
+baseline is frozen and changes are incremental migrations (O1).
+
+| Package | Item | Status |
+|---|---|:-:|
+| P0 | Contracts, `web/src/copy/` scaffold + formatter, Vitest | ✅ |
+| P1 | Freeze the schema baseline, `docs/OPERATIONS.md` | ✅ |
+| P2 | `/api/public/rules`, `/help` page, header "?" | ✅ |
+| P3 | "What's this?" links, blocked-state explanations, "How it works" | ✅ |
+| P4 | ~~Guided tours~~ | Dropped 2026-12-19 (D79): the help page and inline explanations cover onboarding |
+| P5 | Admin go-live checklist, QR poster captions | ✅ |
+| P6 | KM cheat sheet, walkthrough, `docs/ADMIN_GUIDE.md` | ✅ |
 
 ---
 

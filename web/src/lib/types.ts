@@ -408,3 +408,19 @@ export interface AdminSettings {
 }
 
 export type KilnInput = Omit<Kiln, 'id'>
+
+// ── Public rules (GET /api/public/rules) ────────────────────────────────────
+
+/** Studio rules anyone can read; fills {placeholders} in help copy. No names or private data. */
+export interface PublicRules {
+  timezone: string
+  min_notice_hours: number
+  request_cutoff_hours: number
+  underfilled_threshold_pct: number
+  missed_start_grace_minutes: number
+  missed_unload_grace_minutes: number
+  escalation_grace_minutes: number
+  day_reminder_hour: number
+  public_page_days_ahead: number
+  auto_complete_hours: number
+}

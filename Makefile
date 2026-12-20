@@ -79,9 +79,11 @@ docker-logs: ## Tail Docker logs
 
 test: db ## Run all Go tests, including DB integration tests
 	@TEST_DATABASE_URL=$(TEST_DATABASE_URL) $(GO) test -p 1 -count=1 ./...
+	@cd $(WEB_DIR) && $(PNPM) test
 
 test-unit: ## Run Go tests that don't need Postgres
 	@env -u TEST_DATABASE_URL $(GO) test ./...
+	@cd $(WEB_DIR) && $(PNPM) test
 
 lint: ## go vet + gofmt check + frontend type-check
 	@$(GO) vet ./...
