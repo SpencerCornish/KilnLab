@@ -125,7 +125,8 @@ function ProposeForm({ options }: { options: Options }) {
     <form onSubmit={submit} className="space-y-5">
       <div className="space-y-1">
         <h1 className="kc-title">Propose a firing</h1>
-        <Explain k="proposePrivate" />
+        {/* Joining a waiting firing adds to one that's already announced, so it isn't private. */}
+        {!waiting && <Explain k="proposePrivate" />}
       </div>
 
       {activeKilns.length === 0 && <Alert kind="error">There are no active kilns. Ask an admin.</Alert>}

@@ -28,6 +28,18 @@ describe('readiness', () => {
     bad.settings.discord_channel_id = ''
     expect(ok(bad, false)).toMatchObject({ baseUrl: false, bots: false, channels: false, qr: false })
   })
+  it('only counts a channel whose platform has a bot', () => {
+    const bad = structuredClone(good)
+    bad.settings.discord_channel_id = ''
+    bad.settings.slack_channel_id = 'C123'
+    expect(ok(bad)).toMatchObject({ bots: true, channels: false })
+    bad.env.slack_bot = true
+    expect(ok(bad)).toMatchObject({ bots: true, channels: true })
+    const fallback = structuredClone(good)
+    fallback.settings.discord_channel_id = ''
+    fallback.env.discord_channel_fallback = '456'
+    expect(ok(fallback).channels).toBe(true)
+  })
   it('flags kilns without an active profile or dimensions', () => {
     const bad = structuredClone(good)
     bad.profiles[0]!.active = false

@@ -201,7 +201,7 @@ export const statusGuide: { status: FiringStatus; text: string; branch?: boolean
   { status: 'proposed', text: `Waiting for review.` },
   { status: 'declined', text: `Not accepted, with a reason.`, branch: true },
   { status: 'scheduled', text: `Accepted, booked and announced.` },
-  { status: 'on_hold', text: `Too small to run yet; another proposal from someone else or an increase in volume will reset to proposed.`, branch: true },
+  { status: 'on_hold', text: `Too small to run yet. A matching proposal joins it and puts it back on the schedule.`, branch: true },
   { status: 'cancelled', text: `Called off by a kiln master.`, branch: true },
   { status: 'firing', text: `The kiln is on and firing pottery.` },
   { status: 'cooling', text: `The kiln is cooling down.` },

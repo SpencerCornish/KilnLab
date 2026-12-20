@@ -12,7 +12,7 @@ export const checklistHeading = {
 export const checklist: Record<ChecklistId, { label: string; fix: string }> = {
   channels: {
     label: 'Announcement channel is set',
-    fix: 'Add a Discord or Slack channel ID in the studio settings so firings get announced.',
+    fix: 'Add a channel ID in the studio settings for a platform whose bot is connected (Discord or Slack), so firings get announced.',
   },
   bots: {
     label: 'A chat bot is connected',

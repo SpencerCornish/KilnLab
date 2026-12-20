@@ -22,18 +22,23 @@ export function HelpLink({ k, className = '' }: { k: LinkKey; className?: string
   )
 }
 
-/** Studio rules plus who's reading, for filling copy {placeholders}. Null until the rules have loaded. */
+/**
+ * Studio rules plus who's reading, for filling copy {placeholders}. Null while the rules load. If they fail to
+ * load, the reader vars are still returned so explanations show (rule placeholders are left as written).
+ */
 export function useCopyVars(): CopyVars | null {
   const { me } = useSession()
-  const { data: rules } = useLoad(getRules, [])
+  const { data: rules, error } = useLoad(getRules, [])
   return useMemo(
     () =>
-      rules && {
-        ...rules,
-        community: me ? (me.community === 'artlab' ? 'ArtLab' : 'BMS') : 'your community',
-        platform: me ? (me.community === 'artlab' ? 'Discord' : 'Slack') : 'Discord or Slack',
-      },
-    [rules, me],
+      rules || error
+        ? {
+            ...rules,
+            community: me ? (me.community === 'artlab' ? 'ArtLab' : 'BMS') : 'your community',
+            platform: me ? (me.community === 'artlab' ? 'Discord' : 'Slack') : 'Discord or Slack',
+          }
+        : null,
+    [rules, error, me],
   )
 }
 

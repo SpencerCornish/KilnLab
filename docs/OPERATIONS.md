@@ -107,7 +107,8 @@ it, then start the app again. Anything after the dump (new firings, requests) is
 - Write changes so the previous release still works against the new schema where you can (add columns/tables, don't rename or drop
   in the same release).
 - `make db-reset` wipes the local dev database. It is dev-only.
-- Every migration needs a test that an existing database upgrades (see `TestMigrateFrom001To002`).
+- Every migration needs an integration test that takes a database at the previous version, with data in it, up to the new
+  version and checks the data survived.
 
 ## Hourly role re-check
 

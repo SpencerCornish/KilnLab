@@ -17,9 +17,11 @@ export function readiness(d: AdminSettings, qrTicked: boolean): ReadinessItem[] 
   const channelSet = (own: string, fallback: string) => own.trim() !== '' || fallback.trim() !== ''
   return [
     {
+      // A channel only counts if that platform's bot is connected to post in it.
       id: 'channels',
-      ok: channelSet(settings.discord_channel_id, env.discord_channel_fallback) ||
-        channelSet(settings.slack_channel_id, env.slack_channel_fallback),
+      ok:
+        (env.discord_bot && channelSet(settings.discord_channel_id, env.discord_channel_fallback)) ||
+        (env.slack_bot && channelSet(settings.slack_channel_id, env.slack_channel_fallback)),
       to: '/admin/settings',
     },
     { id: 'bots', ok: env.discord_bot || env.slack_bot },

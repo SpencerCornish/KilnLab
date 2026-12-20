@@ -15,7 +15,7 @@ const HAS_EXTRAS = new Set<HelpKey>(['start', 'glossary', 'statuses', 'faq', 're
 
 /** Public help page: every word comes from copy/help.ts, with the studio's current rules filled in. */
 export default function HelpPage() {
-  const { me } = useSession()
+  const { me, loading } = useSession()
   const { data: rules, error } = useLoad(getRules, [])
   const { hash } = useLocation()
 
@@ -29,14 +29,15 @@ export default function HelpPage() {
   )
 
   // Jump to the section named in the URL once the page is on screen; open a collapsed group around it.
+  // Wait for the session too: the role chapters remount when `me` arrives, which would close what we opened.
   useEffect(() => {
-    if (!rules || !hash) return
+    if (!rules || loading || !hash) return
     const el = document.getElementById(decodeURIComponent(hash.slice(1)))
     if (!el) return
     // Open every collapsed level around it (a KM chapter, then the section).
     for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.open = true
     el.scrollIntoView({ block: 'start' })
-  }, [rules, hash])
+  }, [rules, loading, me, hash])
 
   if (error) return <Alert kind="error">Couldn’t load the help page: {error}</Alert>
   if (!rules) return <PageSpinner />

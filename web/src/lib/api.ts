@@ -67,7 +67,6 @@ export async function getMe(): Promise<Me | null> {
   }
 }
 
-
 export const getAuthProviders = () => request<AuthProviders>('/auth/providers')
 export const logout = () => request<void>('/auth/logout', { method: 'POST' })
 
