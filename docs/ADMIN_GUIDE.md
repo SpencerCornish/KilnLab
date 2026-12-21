@@ -8,7 +8,7 @@ of the form; kilns, profiles and blackouts save on their own buttons.
 
 Contents: [Settings](#settings) · [Timing cascades](#how-the-timings-add-up) · [Firing profiles](#firing-profiles) ·
 [Blackout dates](#blackout-dates) · [Kilns](#kilns) · [QR codes](#printing-qr-codes) · [Notification outbox](#reading-the-notification-outbox) ·
-[People and sign-out](#people-admins-and-signing-people-out) · [Role sync](#how-roles-sync) · [Go-live checklist](#go-live-checklist)
+[Activity log](#activity-log) · [People and sign-out](#people-admins-and-signing-people-out) · [Role sync](#how-roles-sync) · [Go-live checklist](#go-live-checklist)
 
 ---
 
@@ -205,6 +205,24 @@ Common causes:
 | "Dry run: messages are logged, not sent" | `NOTIFICATIONS_DRY_RUN=true`. Turn it off for go-live |
 
 Notification failures are invisible to members, so look here if someone says "I never got a DM".
+
+---
+
+## Activity log
+
+**`/admin/activity`** (Home → Admin → Activity log) lists everything that changed, newest first, and who did it:
+
+- **Firings**: every change to a firing and its requests (proposed, taken, started, unloaded, requests approved, …), linked to
+  the firing. This is the same history as on each firing's page, for all firings at once.
+- **Sign-ins**: who signed in (and whether it was their first time), who signed out, and refused sign-ins (someone not in the
+  Discord server or Slack workspace, or a Slack guest). Sign-in rows show the IP address they came from.
+- **Admin**: admin access given or removed, people signed out by an admin, studio settings, kilns, firing profiles and blackout
+  dates. Edits list exactly which fields changed, from what to what.
+- **Automatic**: what the app did on its own: closing requests, reminders and escalations, auto-cooling and auto-complete,
+  expired proposals, and the hourly role re-check (someone gained or lost the Kiln Master role, or was signed out for leaving).
+
+Tap a name to see only what that person did; **Show everyone** clears it. **Load older** pages back. Saving a form without
+changing anything isn't recorded. Messages sent are in the notification outbox (above), not here.
 
 ---
 

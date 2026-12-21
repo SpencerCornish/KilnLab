@@ -108,7 +108,8 @@ it, then start the app again. Anything after the dump (new firings, requests) is
   in the same release).
 - `make db-reset` wipes the local dev database. It is dev-only.
 - Every migration needs an integration test that takes a database at the previous version, with data in it, up to the new
-  version and checks the data survived.
+  version and checks the data survived. `internal/db/migrate_test.go` has the helpers (`migrateSchema`, `migrateTo`): each test
+  walks the migrations in its own schema, so the shared test tables aren't touched.
 
 ## Hourly role re-check
 

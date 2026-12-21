@@ -72,6 +72,7 @@ flowchart LR
   ADMIN --> USERS["/admin/users"]
   ADMIN --> SET["/admin/settings"]
   ADMIN --> QR["/admin/qr"]
+  ADMIN --> ACT["/admin/activity"]
 
   LOGIN["/login<br/>Discord or Slack"]
   HOME -. "signed out" .-> LOGIN
@@ -443,6 +444,7 @@ flowchart TD
   I --> U["/admin/users<br/>toggle admin · sign someone out"]
   I --> S["/admin/settings"]
   I --> Q["/admin/qr<br/>print wheel + per-kiln codes"]
+  I --> L["/admin/activity<br/>who did what: firings, sign-ins,<br/>admin edits, automatic"]
   S --> S1["Studio rules: min notice, requests close,<br/>timezone, public days ahead, under-filled %"]
   S --> S1b["KM alerts: missed start/unload, escalation,<br/>day-of hour, auto-complete after (hours)"]
   S --> S2["Firing types · cones"]

@@ -112,4 +112,19 @@ func TestJobsCleanUpAndRecheckMembers(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT is_kiln_master FROM accounts WHERE provider_user_id = 'dev-gone'`).Scan(&goneKM); err != nil || goneKM {
 		t.Fatalf("gone still a kiln master (%v, %v)", goneKM, err)
 	}
+
+	// Each change is in the audit log as automatic, with no actor.
+	var roleChanges, signOuts, withActor int
+	var goneSummary string
+	if err := pool.QueryRow(ctx, `SELECT
+		count(*) FILTER (WHERE action = 'member.kiln_master_changed'),
+		count(*) FILTER (WHERE action = 'member.signed_out'),
+		count(*) FILTER (WHERE actor_user_id IS NOT NULL OR source <> 'system'),
+		coalesce(max(summary) FILTER (WHERE action = 'member.signed_out'), '')
+		FROM audit_log WHERE action LIKE 'member.%'`).Scan(&roleChanges, &signOuts, &withActor, &goneSummary); err != nil {
+		t.Fatal(err)
+	}
+	if roleChanges != 3 || signOuts != 1 || withActor != 0 || goneSummary != "Signed Gone out: no longer in the ArtLab Discord server" {
+		t.Fatalf("audit: %d role changes, %d sign-outs, %d with an actor, %q", roleChanges, signOuts, withActor, goneSummary)
+	}
 }

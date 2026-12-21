@@ -25,7 +25,13 @@ type Identity struct {
 // RejectedError means the provider authenticated the person but they are not
 // allowed in (wrong guild/workspace, guest account). Code is passed to the
 // login page, which maps it to a fixed message (never echo free text from a URL).
-type RejectedError struct{ Code string }
+// Name and ProviderUserID say who it was when the provider told us (for the
+// audit log); they're empty when it didn't, e.g. Discord's "not in the guild".
+type RejectedError struct {
+	Code           string
+	Name           string
+	ProviderUserID string
+}
 
 const (
 	RejectNotInGuild       = "not_in_guild"

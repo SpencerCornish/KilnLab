@@ -1,6 +1,7 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import Layout from './components/Layout'
 import { RequireLogin, SessionProvider } from './lib/session'
+import { AdminActivityPage } from './pages/AdminActivityPage'
 import { AdminIndexPage, AdminUsersPage } from './pages/AdminPages'
 import { AdminQRPage, AdminSettingsPage } from './pages/AdminSettingsPage'
 import FiringPage from './pages/FiringPage'
@@ -34,6 +35,7 @@ export default function App() {
             <Route path="/admin/users" element={<RequireLogin><AdminUsersPage /></RequireLogin>} />
             <Route path="/admin/settings" element={<RequireLogin><AdminSettingsPage /></RequireLogin>} />
             <Route path="/admin/qr" element={<RequireLogin><AdminQRPage /></RequireLogin>} />
+            <Route path="/admin/activity" element={<RequireLogin><AdminActivityPage /></RequireLogin>} />
             <Route path="/admin/*" element={<Navigate to="/admin" replace />} />
 
             <Route path="*" element={<Navigate to="/" replace />} />

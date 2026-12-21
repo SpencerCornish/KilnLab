@@ -8,7 +8,7 @@ questions live in [DECISIONS.md](DECISIONS.md).
 
 Legend: ✅ done & tested · 🟡 partial · ⬜ not started · 🚫 blocked on owner
 
-_Last updated: 2026-12-21, notification log detail + "Add someone" (branch `feature/notify-detail-add-people`), see the post-M6 table below. Real OAuth apps, bots, staging and phone checks are still owner-blocked._
+_Last updated: 2026-12-21, audit log / `/admin/activity` (branch `feature/audit-log`), see the post-M6 table below. Real OAuth apps, bots, staging and phone checks are still owner-blocked._
 
 _Post-M4 owner testing changes: unloaded, ready for pickup and completed merged into one `completed` step (migration 004, [DECISIONS](DECISIONS.md) #13). Also: firings are booked by day, not start time (migration 005, [DECISIONS](DECISIONS.md) #14), and the loader role is gone: anyone signed in can say they've loaded or unloaded (migration 006, #15). The owner has more changes to come._
 
@@ -195,6 +195,7 @@ baseline is frozen and changes are incremental migrations (O1).
 | Admin notification log: recipient, firing, channel/thread, what was done, status filter | ✅ | D84. Migration `002_outbox_detail` (additive column; back up before deploying). Unit + integration tested |
 | Kiln masters add someone to a firing (approved, DMed, then gets participant DMs) | ✅ | D83. `POST /api/firings/{id}/participants`, `GET /api/people`. Checked at 390px in headless Chrome; not yet on a real phone |
 | Resend a notification from the admin log (DM again, refresh card, post as new card) | ✅ | D85. `POST /api/admin/notifications/{id}/resend`. Unit + integration tested; checked at 390px. Pending reposts show the configured destination; other card rows distinguish the current card from the historical send |
+| Audit log: `/admin/activity` shows who did what (firing changes, sign-ins, admin edits, automatic actions), filterable by category and person | ✅ | D86. Migration `003_audit_log` (new table + indexes; back up before deploying) with an up/down migration test. Unit + integration tested; checked at 390px in headless Chrome |
 | Admin assigns a firing to a specific kiln master | ⬜ | Asked about 2026-12-21; owner said not for now. Could reuse `ClaimFiring` / `ReassignFiring` with an admin-only `user_id` |
 
 ---

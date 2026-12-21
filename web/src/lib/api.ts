@@ -1,4 +1,6 @@
 import type {
+  ActivityCategory,
+  ActivityPage,
   AddParticipantInput,
   OutboxItem,
   Person,
@@ -152,6 +154,15 @@ export const getNotificationLog = (status?: OutboxItem['status']) =>
 /** Queue a copy of a sent/failed notification. repost (cards only) posts a brand-new card. */
 export const resendNotification = (id: number, repost = false) =>
   request<{ id: number }>(`/admin/notifications/${id}/resend`, json('POST', { repost }))
+
+export function getActivity(filter: { category?: ActivityCategory; actor?: number; before?: string }) {
+  const q = new URLSearchParams()
+  if (filter.category) q.set('category', filter.category)
+  if (filter.actor) q.set('actor', String(filter.actor))
+  if (filter.before) q.set('before', filter.before)
+  const qs = q.toString()
+  return request<ActivityPage>(`/admin/activity${qs ? `?${qs}` : ''}`)
+}
 
 /** Everyone who has signed in (kiln masters only), for adding someone to a firing. */
 export const listPeople = () => request<Person[]>('/people')

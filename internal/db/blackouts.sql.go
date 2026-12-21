@@ -45,16 +45,24 @@ func (q *Queries) CreateBlackout(ctx context.Context, arg CreateBlackoutParams) 
 	return i, err
 }
 
-const deleteBlackout = `-- name: DeleteBlackout :execrows
-DELETE FROM kiln_blackouts WHERE id = $1
+const deleteBlackout = `-- name: DeleteBlackout :one
+DELETE FROM kiln_blackouts WHERE id = $1 RETURNING id, kiln_id, start_date, end_date, reason, created_by, created_at
 `
 
-func (q *Queries) DeleteBlackout(ctx context.Context, id int64) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteBlackout, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+// Returns the deleted row (for the audit log); no rows → not found.
+func (q *Queries) DeleteBlackout(ctx context.Context, id int64) (KilnBlackout, error) {
+	row := q.db.QueryRow(ctx, deleteBlackout, id)
+	var i KilnBlackout
+	err := row.Scan(
+		&i.ID,
+		&i.KilnID,
+		&i.StartDate,
+		&i.EndDate,
+		&i.Reason,
+		&i.CreatedBy,
+		&i.CreatedAt,
+	)
+	return i, err
 }
 
 const listBlackouts = `-- name: ListBlackouts :many

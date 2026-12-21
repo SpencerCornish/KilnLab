@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/spencercornish/kilnlab/internal/audit"
 	"github.com/spencercornish/kilnlab/internal/db"
 	"github.com/spencercornish/kilnlab/internal/firing"
 )
@@ -174,13 +175,25 @@ func (s *Server) handleCreateBlackout(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, badRequest("choose a kiln"))
 		return
 	}
-	if _, err := s.queries.GetKiln(r.Context(), in.KilnID); err != nil {
+	kiln, err := s.queries.GetKiln(r.Context(), in.KilnID)
+	if err != nil {
 		s.fail(w, r, err) // pgx.ErrNoRows → 404
 		return
 	}
 	u := userFromContext(r.Context())
-	b, err := s.queries.CreateBlackout(r.Context(), db.CreateBlackoutParams{
-		KilnID: in.KilnID, StartDate: start, EndDate: end, Reason: reason, CreatedBy: &u.ID,
+	var b db.KilnBlackout
+	err = db.InTx(r.Context(), s.pool, func(q *db.Queries) error {
+		var err error
+		b, err = q.CreateBlackout(r.Context(), db.CreateBlackoutParams{
+			KilnID: in.KilnID, StartDate: start, EndDate: end, Reason: reason, CreatedBy: &u.ID,
+		})
+		if err != nil {
+			return err
+		}
+		return s.audit(r.Context(), q, r, auditEntry{
+			Action: audit.BlackoutCreated, TargetType: audit.TargetBlackout, TargetID: b.ID,
+			Summary: "Blacked out " + kiln.Name + " " + blackoutRange(b), Details: toBlackoutDTO(b),
+		})
 	})
 	if err != nil {
 		s.fail(w, r, err)
@@ -198,14 +211,36 @@ func (s *Server) handleDeleteBlackout(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	n, err := s.queries.DeleteBlackout(r.Context(), id)
+	err = db.InTx(r.Context(), s.pool, func(q *db.Queries) error {
+		b, err := q.DeleteBlackout(r.Context(), id)
+		if err != nil {
+			return err // no rows → 404
+		}
+		kiln, err := q.GetKiln(r.Context(), b.KilnID)
+		if err != nil {
+			return err
+		}
+		return s.audit(r.Context(), q, r, auditEntry{
+			Action: audit.BlackoutDeleted, TargetType: audit.TargetBlackout, TargetID: b.ID,
+			Summary: "Removed the " + kiln.Name + " blackout " + blackoutRange(b), Details: toBlackoutDTO(b),
+		})
+	})
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	if n == 0 {
-		s.fail(w, r, errNotFound)
-		return
-	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// blackoutRange words a blackout's dates for the audit log, e.g.
+// "Mon 5 Jan – Fri 9 Jan (maintenance)".
+func blackoutRange(b db.KilnBlackout) string {
+	out := firing.DayLabel(b.StartDate)
+	if !b.EndDate.Equal(b.StartDate) {
+		out += " – " + firing.DayLabel(b.EndDate)
+	}
+	if b.Reason != "" {
+		out += " (" + b.Reason + ")"
+	}
+	return out
 }

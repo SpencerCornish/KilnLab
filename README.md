@@ -55,6 +55,7 @@ Dev Postgres listens on host port **5433**, so it can run alongside BookLab's on
 - The server runs the §10 jobs itself every 5 minutes (and once at startup): auto-cooling at the profile's firing end, requests closing at the cutoff, under-filled / needs-a-kiln-master DMs, day-of reminders, and missed-start / missed-unload reminders with escalation to all KMs + admins after a second grace period. Nothing external (cron) is needed.
 - `/upcoming` (the wheel QR) and `/calendar.ics` are public.
 - Admins edit studio settings, kilns, and per-kiln firing profiles on `/admin/settings`, and print the wheel and kiln QR codes from `/admin/qr`. Set `APP_BASE_URL` to the real address first, since the codes encode it.
+- `/admin/activity` is the audit log: who did what, from firing changes and sign-ins to admin edits and automatic jobs.
 
 ### Guides for the studio
 

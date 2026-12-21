@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/spencercornish/kilnlab/internal/audit"
 	"github.com/spencercornish/kilnlab/internal/db"
 )
 
@@ -190,11 +191,27 @@ func (s *Server) handleUpdateSettings(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	st, err := s.queries.UpdateSettings(r.Context(), p)
+	var st db.Setting
+	err = db.InTx(r.Context(), s.pool, func(q *db.Queries) error {
+		before, err := q.GetSettings(r.Context())
+		if err != nil {
+			return err
+		}
+		if st, err = q.UpdateSettings(r.Context(), p); err != nil {
+			return err
+		}
+		changes := audit.Diff(toSettingsDTO(before), toSettingsDTO(st))
+		if len(changes) == 0 {
+			return nil // saved without changes: nothing to record
+		}
+		return s.audit(r.Context(), q, r, auditEntry{
+			Action: audit.SettingsUpdated, TargetType: audit.TargetSettings,
+			Summary: "Changed studio settings: " + audit.Fields(changes), Details: audit.Changes(changes),
+		})
+	})
 	if err == nil {
 		var out adminSettingsDTO
 		if out, err = s.adminSettings(r, st); err == nil {
-			s.logger.Info("settings updated", "by", userFromContext(r.Context()).ID)
 			writeJSON(w, http.StatusOK, out)
 			return
 		}
@@ -253,7 +270,17 @@ func (s *Server) handleCreateKiln(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, err)
 		return
 	}
-	k, err := s.queries.CreateKiln(r.Context(), p)
+	var k db.Kiln
+	err = db.InTx(r.Context(), s.pool, func(q *db.Queries) error {
+		var err error
+		if k, err = q.CreateKiln(r.Context(), p); err != nil {
+			return err
+		}
+		return s.audit(r.Context(), q, r, auditEntry{
+			Action: audit.KilnCreated, TargetType: audit.TargetKiln, TargetID: k.ID,
+			Summary: "Added kiln " + k.Name, Details: toKilnDTO(k),
+		})
+	})
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -281,7 +308,10 @@ func (s *Server) handleUpdateKiln(w http.ResponseWriter, r *http.Request) {
 	}
 	var k db.Kiln
 	err = db.InTx(r.Context(), s.pool, func(q *db.Queries) error {
-		var err error
+		before, err := q.GetKiln(r.Context(), id)
+		if err != nil {
+			return err // → 404
+		}
 		k, err = q.UpdateKiln(r.Context(), db.UpdateKilnParams{
 			ID: id, Name: p.Name, Active: p.Active, InteriorWidthIn: p.InteriorWidthIn, InteriorDepthIn: p.InteriorDepthIn,
 			InteriorHeightIn: p.InteriorHeightIn, ShelfCount: p.ShelfCount, SharePerShelfPct: p.SharePerShelfPct,
@@ -294,7 +324,14 @@ func (s *Server) handleUpdateKiln(w http.ResponseWriter, r *http.Request) {
 		} else if n == 0 {
 			return conflict("keep at least one kiln active")
 		}
-		return nil
+		changes := audit.Diff(toKilnDTO(before), toKilnDTO(k))
+		if len(changes) == 0 {
+			return nil
+		}
+		return s.audit(r.Context(), q, r, auditEntry{
+			Action: audit.KilnUpdated, TargetType: audit.TargetKiln, TargetID: k.ID,
+			Summary: "Changed kiln " + k.Name + ": " + audit.Fields(changes), Details: audit.Changes(changes),
+		})
 	})
 	if err != nil {
 		s.fail(w, r, err)

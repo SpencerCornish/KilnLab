@@ -3,12 +3,14 @@ package jobs
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/spencercornish/kilnlab/internal/audit"
 	"github.com/spencercornish/kilnlab/internal/auth"
 	"github.com/spencercornish/kilnlab/internal/db"
 	"github.com/spencercornish/kilnlab/internal/firing"
@@ -399,6 +401,13 @@ func (r *Runner) RecheckMembers(ctx context.Context) error {
 				continue
 			}
 			r.log.Info("kiln master role changed", "user", a.UserID, "provider", a.Provider, "kiln_master", km)
+			summary := "%s lost the Kiln Master role"
+			if km {
+				summary = "%s got the Kiln Master role"
+			}
+			if err := r.auditMember(ctx, q, a, audit.MemberKilnMasterChanged, summary, map[string]any{"kiln_master": km}); err != nil {
+				errs = append(errs, err)
+			}
 		}
 		if !km {
 			// If that was their last KM account, don't leave active firings with a
@@ -419,8 +428,35 @@ func (r *Runner) RecheckMembers(ctx context.Context) error {
 			}
 			if n > 0 {
 				r.log.Info("signed out: no longer a member", "user", a.UserID, "provider", a.Provider, "sessions", n)
+				where := "the ArtLab Discord server"
+				if a.Provider == db.AuthProviderSlack {
+					where = "the Slack workspace"
+				}
+				if err := r.auditMember(ctx, q, a, audit.MemberSignedOut, "Signed %s out: no longer in "+where,
+					map[string]any{"sessions": n}); err != nil {
+					errs = append(errs, err)
+				}
 			}
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// auditMember records a membership re-check change to audit_log (source
+// system, no actor). summary has one %s for the person's name.
+func (r *Runner) auditMember(ctx context.Context, q *db.Queries, a db.Account, action, summary string, details map[string]any) error {
+	name, err := q.GetUserName(ctx, a.UserID)
+	if err != nil {
+		return err
+	}
+	details["provider"] = string(a.Provider)
+	raw, err := audit.Details(details)
+	if err != nil {
+		return err
+	}
+	target := audit.TargetUser
+	return q.InsertAuditLog(ctx, db.InsertAuditLogParams{
+		Action: action, TargetType: &target, TargetID: &a.UserID, Summary: fmt.Sprintf(summary, name),
+		Details: raw, Source: db.EventSourceSystem,
+	})
 }

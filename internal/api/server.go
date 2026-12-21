@@ -110,6 +110,7 @@ func (s *Server) Handler() http.Handler {
 			r.Post("/admin/users/{id}/sign-out", s.handleSignOutUser)
 			r.Get("/admin/notifications", s.handleListOutbox)
 			r.Post("/admin/notifications/{id}/resend", s.handleResendOutbox)
+			r.Get("/admin/activity", s.handleListActivity)
 			r.Get("/admin/settings", s.handleGetSettings)
 			r.Put("/admin/settings", s.handleUpdateSettings)
 			r.Post("/admin/kilns", s.handleCreateKiln)
