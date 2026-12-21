@@ -157,7 +157,9 @@ Still nothing? Ask an admin for help.`,
   kmRequests: {
     title: 'Deciding requests',
     summary: 'Kiln masters get a DM for each request.',
-    body: `Warnings (wrong cone, may not fit) are advice, and may be incorrect. Requests close **{request_cutoff_hours} hours** before the day, and you're nudged if the firing is under {underfilled_threshold_pct}% full.`,
+    body: `Warnings (wrong cone, may not fit) are advice, and may be incorrect. Requests close **{request_cutoff_hours} hours** before the day, and you're nudged if the firing is under {underfilled_threshold_pct}% full.
+
+To work someone in, even after requests close or once the kiln is going, tap **Add someone** under Who's in. Their work goes in already approved, they get a DM, and from then on they hear about changes like everyone else in the firing.`,
   },
   kmStart: {
     title: 'Starting and after',

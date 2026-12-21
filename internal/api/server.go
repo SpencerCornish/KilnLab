@@ -104,6 +104,7 @@ func (s *Server) Handler() http.Handler {
 			r.Get("/me", s.handleMe)
 			r.Get("/options", s.handleOptions)
 			r.Get("/kiln", s.handleKiln)
+			r.Get("/people", s.handleListPeople)
 			r.Get("/admin/users", s.handleListUsers)
 			r.Patch("/admin/users/{id}", s.handleUpdateUser)
 			r.Post("/admin/users/{id}/sign-out", s.handleSignOutUser)
@@ -129,6 +130,7 @@ func (s *Server) Handler() http.Handler {
 				r.Put("/requests/{rid}", s.handleUpdateRequest)
 				r.Post("/requests/{rid}/withdraw", s.handleWithdrawRequest)
 				r.Post("/requests/{rid}/decide", s.handleDecideRequest)
+				r.Post("/participants", s.handleAddParticipant)
 
 				// Ownership and profile.
 				r.Post("/claim", s.handleClaim)

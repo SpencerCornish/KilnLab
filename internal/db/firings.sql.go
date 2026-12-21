@@ -10,6 +10,65 @@ import (
 	"time"
 )
 
+const addParticipantRequest = `-- name: AddParticipantRequest :one
+INSERT INTO firing_requests (
+    firing_id, user_id, description, estimated_share_pct, cone, clay_body, glazed, compatibility_warning,
+    status, decided_by_user_id, decided_at
+) VALUES (
+    $1, $2, $3, $4, $5,
+    $6, $7, $8,
+    'approved', $9, now()
+)
+RETURNING id, firing_id, user_id, description, estimated_share_pct, cone, clay_body, glazed, status, decision_note, decided_by_user_id, decided_at, compatibility_warning, created_at, updated_at
+`
+
+type AddParticipantRequestParams struct {
+	FiringID             int64   `json:"firing_id"`
+	UserID               int64   `json:"user_id"`
+	Description          string  `json:"description"`
+	EstimatedSharePct    int32   `json:"estimated_share_pct"`
+	Cone                 string  `json:"cone"`
+	ClayBody             *string `json:"clay_body"`
+	Glazed               bool    `json:"glazed"`
+	CompatibilityWarning *string `json:"compatibility_warning"`
+	DecidedByUserID      *int64  `json:"decided_by_user_id"`
+}
+
+// A kiln master adds someone directly (working them in): it starts approved,
+// decided by that kiln master.
+func (q *Queries) AddParticipantRequest(ctx context.Context, arg AddParticipantRequestParams) (FiringRequest, error) {
+	row := q.db.QueryRow(ctx, addParticipantRequest,
+		arg.FiringID,
+		arg.UserID,
+		arg.Description,
+		arg.EstimatedSharePct,
+		arg.Cone,
+		arg.ClayBody,
+		arg.Glazed,
+		arg.CompatibilityWarning,
+		arg.DecidedByUserID,
+	)
+	var i FiringRequest
+	err := row.Scan(
+		&i.ID,
+		&i.FiringID,
+		&i.UserID,
+		&i.Description,
+		&i.EstimatedSharePct,
+		&i.Cone,
+		&i.ClayBody,
+		&i.Glazed,
+		&i.Status,
+		&i.DecisionNote,
+		&i.DecidedByUserID,
+		&i.DecidedAt,
+		&i.CompatibilityWarning,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const advanceFiring = `-- name: AdvanceFiring :one
 
 UPDATE firings

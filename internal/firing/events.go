@@ -18,6 +18,8 @@ const (
 	EventRequestsClosed     = "requests_closed"
 	EventRequestsReopened   = "requests_reopened"
 	EventTimestampCorrected = "timestamp_corrected"
+	// A kiln master added someone's work directly, already approved (D83).
+	EventParticipantAdded = "participant_added"
 )
 
 // EventAlertSent records a kiln-master alert or reminder from the scheduled

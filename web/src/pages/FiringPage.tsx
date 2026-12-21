@@ -13,7 +13,7 @@ import {
   STATUS_LABELS,
   StatusBadge,
 } from '../components/firing'
-import { firingActions as act, getFiring, getOptions } from '../lib/api'
+import { firingActions as act, getFiring, getOptions, listPeople } from '../lib/api'
 import { PageSpinner, useSession } from '../lib/session'
 import { formatDate, formatWhen, relative } from '../lib/time'
 import type {
@@ -22,6 +22,7 @@ import type {
   FiringRequest,
   MutationResult,
   Options,
+  Person,
   ProfileValues,
   RequestInput,
   TimestampField,
@@ -37,6 +38,7 @@ type SheetKind =
   | { kind: 'edit'; request: FiringRequest }
   | { kind: 'decide'; request: FiringRequest; decision: 'approve' | 'decline' }
   | { kind: 'withdraw'; request: FiringRequest }
+  | { kind: 'addPerson' }
   | { kind: 'unclaim' | 'takeover' | 'changeProfile' }
   | { kind: 'hold' | 'release' | 'reschedule' | 'cancel' | 'fullness' | 'decline' }
   | { kind: 'correct'; field: TimestampField }
@@ -320,6 +322,12 @@ export default function FiringPage() {
             onDecide={(decision) => setSheet({ kind: 'decide', request: r, decision })}
           />
         ))}
+        {can.add_people && (
+          <button onClick={() => setSheet({ kind: 'addPerson' })} className="kc-key kc-key--block kc-key--sub">
+            Add someone
+            <span className="kc-key__sub">Work someone in; they’re approved and told by DM.</span>
+          </button>
+        )}
       </section>
 
       {/* History: program, recorded times and the event log, tucked away */}
@@ -576,6 +584,17 @@ function ActionSheets({
         </ConfirmBody>
       )
       break
+    case 'addPerson':
+      title = 'Add someone'
+      body = (
+        <AddPersonForm
+          detail={detail}
+          options={options}
+          busy={busy}
+          onSubmit={(input) => run(() => act.addParticipant(f.id, input))}
+        />
+      )
+      break
     case 'unclaim':
       title = 'Drop this firing?'
       body = (
@@ -713,6 +732,105 @@ function ActionSheets({
       {body}
       {err}
     </Sheet>
+  )
+}
+
+/** Kiln masters work someone in: pick a person, their share, and optionally what they're putting in. */
+function AddPersonForm({
+  detail,
+  options,
+  busy,
+  onSubmit,
+}: {
+  detail: FiringDetail
+  options: Options
+  busy: boolean
+  onSubmit: (input: { user_id: number; share_pct: number; description: string }) => void
+}) {
+  const f = detail.firing
+  const { data: people, error } = useLoad(listPeople, [])
+  const [query, setQuery] = useState('')
+  const [picked, setPicked] = useState<Person | null>(null)
+  const [share, setShare] = useState(10)
+  const [description, setDescription] = useState('')
+
+  // Already in: the proposer, and anyone with a pending or approved request.
+  const inIt = new Set([
+    f.proposer.id,
+    ...detail.requests.filter((r) => r.status === 'pending' || r.status === 'approved').map((r) => r.user.id),
+  ])
+  const q = query.trim().toLowerCase()
+  const matches = (people ?? []).filter((p) => !inIt.has(p.id) && (!q || p.name.toLowerCase().includes(q))).slice(0, 8)
+  const overfill = f.fullness.calculated_pct + share > 100
+
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (picked) onSubmit({ user_id: picked.id, share_pct: share, description: description.trim() })
+      }}
+    >
+      <p className="kc-caption kc-caption--body">
+        Their work goes in already approved, even if requests are closed. They get a DM now and the same updates as
+        everyone else in the firing.
+      </p>
+      {picked ? (
+        <div className="kc-plate kc-plate--pad flex items-center gap-3">
+          {picked.avatar_url && <img src={picked.avatar_url} alt="" className="kc-avatar size-8" />}
+          <span className="kc-label min-w-0 flex-1 truncate">{picked.name}</span>
+          <button type="button" onClick={() => setPicked(null)} className="kc-key kc-key--sm">
+            Change
+          </button>
+        </div>
+      ) : (
+        <div>
+          <Field label="Who?">
+            <input
+              type="search"
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search names"
+              className={inputClass}
+            />
+          </Field>
+          {error && <Alert kind="error">{error}</Alert>}
+          {!people && !error && <p className="kc-caption kc-caption--body mt-2">Loading people…</p>}
+          {people && (
+            <ul className="mt-2 space-y-2" aria-label="People">
+              {matches.map((p) => (
+                <li key={p.id}>
+                  <button type="button" onClick={() => setPicked(p)} className="kc-key kc-key--block justify-start gap-3">
+                    {p.avatar_url && <img src={p.avatar_url} alt="" className="kc-avatar size-7" />}
+                    <span className="truncate">{p.name}</span>
+                  </button>
+                </li>
+              ))}
+              {matches.length === 0 && (
+                <li className="kc-caption kc-caption--body">
+                  No one matches. People appear here once they’ve signed in to KilnLab.
+                </li>
+              )}
+            </ul>
+          )}
+        </div>
+      )}
+      <ShareInput value={share} onChange={setShare} kiln={options.kilns.find((k) => k.id === f.kiln_id)} />
+      <Field label="What are they putting in? (optional)">
+        <input
+          value={description}
+          maxLength={1000}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Leave blank for “Added by you”"
+          className={inputClass}
+        />
+      </Field>
+      {overfill && <Alert kind="warning">Approved work would add up to {f.fullness.calculated_pct + share}%.</Alert>}
+      <button type="submit" disabled={busy || !picked} className="kc-key kc-key--block kc-key--fire">
+        {busy ? 'Adding…' : picked ? `Add ${picked.name}` : 'Choose someone'}
+      </button>
+    </form>
   )
 }
 
@@ -944,6 +1062,8 @@ function describe(e: FiringEvent): string {
       return e.source === 'system' ? 'Requests closed' : 'Closed requests'
     case 'requests_reopened':
       return 'Reopened requests'
+    case 'participant_added':
+      return 'Added someone'
     default:
       return ''
   }

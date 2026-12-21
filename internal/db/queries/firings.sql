@@ -178,6 +178,19 @@ INSERT INTO firing_requests (
 ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 RETURNING *;
 
+-- name: AddParticipantRequest :one
+-- A kiln master adds someone directly (working them in): it starts approved,
+-- decided by that kiln master.
+INSERT INTO firing_requests (
+    firing_id, user_id, description, estimated_share_pct, cone, clay_body, glazed, compatibility_warning,
+    status, decided_by_user_id, decided_at
+) VALUES (
+    sqlc.arg(firing_id), sqlc.arg(user_id), sqlc.arg(description), sqlc.arg(estimated_share_pct), sqlc.arg(cone),
+    sqlc.narg(clay_body), sqlc.arg(glazed), sqlc.narg(compatibility_warning),
+    'approved', sqlc.arg(decided_by_user_id), now()
+)
+RETURNING *;
+
 -- name: UpdateRequest :one
 -- Editing an approved request sends it back to pending for the kiln master.
 UPDATE firing_requests

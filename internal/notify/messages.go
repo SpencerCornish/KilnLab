@@ -51,6 +51,13 @@ func DMDeclined(f db.Firing, loc *time.Location, note *string, url string) strin
 	return withNote(fmt.Sprintf("Your request in %s was declined.", Describe(f, loc)), note) + "\n" + url
 }
 
+// DMAdded tells someone a kiln master put their work in a firing (D83). From
+// now on they get the same updates as everyone else in it.
+func DMAdded(f db.Firing, loc *time.Location, kmName string, share int32, url string) string {
+	return fmt.Sprintf("➕ %s added you to %s with %d%% of the kiln. You'll get updates about it here.\n%s",
+		kmName, Describe(f, loc), share, url)
+}
+
 func DMRescheduled(f db.Firing, newDay time.Time, url string) string {
 	return fmt.Sprintf("📅 %s was moved from %s to %s.\n%s", Title(f),
 		firing.DayLabel(f.ScheduledDate), firing.DayLabel(newDay), url)

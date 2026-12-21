@@ -63,6 +63,27 @@ func TestUnclaim(t *testing.T) {
 	}
 }
 
+func TestAddParticipant(t *testing.T) {
+	allowed := []Status{Scheduled, OnHold, Firing, Cooling}
+	for _, from := range AllStatuses {
+		for _, a := range []Actor{member, kilnMaster, admin} {
+			err := AddParticipant(State{Status: from}, a)
+			switch {
+			case !a.Roles.CanManageFirings():
+				if !errors.Is(err, ErrForbidden) {
+					t.Errorf("add in %s by member: err = %v, want forbidden", from, err)
+				}
+			case !slices.Contains(allowed, from):
+				if !errors.Is(err, ErrInvalidTransition) {
+					t.Errorf("add in %s: err = %v, want invalid", from, err)
+				}
+			case err != nil:
+				t.Errorf("add in %s by %+v: %v", from, a, err)
+			}
+		}
+	}
+}
+
 func TestManagementActions(t *testing.T) {
 	type action func(State, Actor) (Status, error)
 	actions := map[string]struct {

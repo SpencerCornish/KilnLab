@@ -1,4 +1,7 @@
 import type {
+  AddParticipantInput,
+  OutboxItem,
+  Person,
   AdminSettings,
   AdminUser,
   Blackout,
@@ -111,6 +114,8 @@ export const firingActions = {
   withdrawRequest: (id: number, rid: number) => request<MutationResult>(`${f(id)}/requests/${rid}/withdraw`, json('POST')),
   decide: (id: number, rid: number, decision: 'approve' | 'decline', note: string | null) =>
     request<MutationResult>(`${f(id)}/requests/${rid}/decide`, json('POST', { decision, note })),
+  addParticipant: (id: number, input: AddParticipantInput) =>
+    request<MutationResult>(`${f(id)}/participants`, json('POST', input)),
   claim: (id: number, takeover = false) =>
     request<MutationResult>(`${f(id)}/claim`, json('POST', { takeover })),
   unclaim: (id: number) => request<MutationResult>(`${f(id)}/unclaim`, json('POST')),
@@ -141,7 +146,11 @@ export const updateUser = (id: number, patch: { admin: boolean }) =>
 
 export const signOutUser = (id: number) => request<void>(`/admin/users/${id}/sign-out`, { method: 'POST' })
 
-export const getNotificationLog = () => request<NotificationLog>('/admin/notifications')
+export const getNotificationLog = (status?: OutboxItem['status']) =>
+  request<NotificationLog>(`/admin/notifications${status ? `?status=${status}` : ''}`)
+
+/** Everyone who has signed in (kiln masters only), for adding someone to a firing. */
+export const listPeople = () => request<Person[]>('/people')
 
 // ── Public (no login) ───────────────────────────────────────────────────────
 

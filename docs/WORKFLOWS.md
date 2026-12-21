@@ -181,6 +181,7 @@ A request is someone (not the proposer) asking for space in an **accepted, annou
 stateDiagram-v2
   [*] --> pending : Request space [member]
   [*] --> approved : proposal joined a waiting firing [M5c]
+  [*] --> approved : Add someone [any KM, accepted until unloaded, D83]
 
   pending --> approved : Approve [any KM, before start]
   pending --> declined : Decline [any KM, before start]
@@ -403,6 +404,11 @@ Other events:
 | Joined by a matching proposal (M5c) | Edited | 🔥 Back on for <day> | Owner (or all KMs) + existing participants |
 | Auto-completed | Edited ("Completed (assumed unloaded)") | — | — |
 | Hold / reschedule / cancel | Edited | Reschedule/cancel reply | Participants |
+| KM adds someone (D83) | Edited (count, fullness) | — | The person added |
+
+Every row in the outbox is listed on `/admin` with its recipient (DMs), firing, and the channel/thread of the card;
+once sent it records what was done (posted / updated / unchanged, thread reply, DM'd platform user, not announced,
+dry run) (D84).
 
 ---
 
@@ -463,6 +469,7 @@ The owner/other-KM split matters: some controls belong to the owner, others to a
 | Drop this firing | | | ✓ | ✓ (only if someone owns it) |
 | Change profile | | | ✓ | ✓ |
 | Approve / Decline requests | | ✓ | ✓ | ✓ |
+| Add someone (approved, ignores the requests window; scheduled → cooling) | | ✓ | ✓ | ✓ |
 | Put on hold (scheduled) / Release / Reschedule / Cancel (scheduled or on hold) | | ✓ | ✓ | ✓ |
 | Set fullness / Close-reopen requests | | ✓ | ✓ | ✓ |
 | START FIRING | | ✓ | ✓ | ✓ |

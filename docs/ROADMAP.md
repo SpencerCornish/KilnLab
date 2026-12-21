@@ -8,7 +8,7 @@ questions live in [DECISIONS.md](DECISIONS.md).
 
 Legend: ✅ done & tested · 🟡 partial · ⬜ not started · 🚫 blocked on owner
 
-_Last updated: 2026-11-16, firing ownership + profiles (branch `feature/firing-ownership-profiles`). The pre-prod schema was reset to one clean baseline; see the note below. M4/v1 remains code-complete; real OAuth apps, bots, staging and phone checks are still owner-blocked._
+_Last updated: 2026-12-21, notification log detail + "Add someone" (branch `feature/notify-detail-add-people`), see the post-M6 table below. Real OAuth apps, bots, staging and phone checks are still owner-blocked._
 
 _Post-M4 owner testing changes: unloaded, ready for pickup and completed merged into one `completed` step (migration 004, [DECISIONS](DECISIONS.md) #13). Also: firings are booked by day, not start time (migration 005, [DECISIONS](DECISIONS.md) #14), and the loader role is gone: anyone signed in can say they've loaded or unloaded (migration 006, #15). The owner has more changes to come._
 
@@ -187,6 +187,14 @@ baseline is frozen and changes are incremental migrations (O1).
 | P4 | ~~Guided tours~~ | Dropped 2026-12-19 (D79): the help page and inline explanations cover onboarding |
 | P5 | Admin go-live checklist, QR poster captions | ✅ |
 | P6 | KM cheat sheet, walkthrough, `docs/ADMIN_GUIDE.md` | ✅ |
+
+## Post-M6 owner requests
+
+| Item | Status | Notes |
+|---|:-:|---|
+| Admin notification log: recipient, firing, channel/thread, what was done, status filter | ✅ | D84. Migration `002_outbox_detail` (additive column; back up before deploying). Unit + integration tested |
+| Kiln masters add someone to a firing (approved, DMed, then gets participant DMs) | ✅ | D83. `POST /api/firings/{id}/participants`, `GET /api/people`. Checked at 390px in headless Chrome; not yet on a real phone |
+| Admin assigns a firing to a specific kiln master | ⬜ | Asked about 2026-12-21; owner said not for now. Could reuse `ClaimFiring` / `ReassignFiring` with an admin-only `user_id` |
 
 ---
 

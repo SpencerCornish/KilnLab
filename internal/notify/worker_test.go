@@ -350,6 +350,9 @@ func TestDryRunLogsWithoutTokens(t *testing.T) {
 		if r.Status != db.OutboxStatusSent {
 			t.Errorf("row %d status %s", r.ID, r.Status)
 		}
+		if r.Detail == nil || !strings.HasPrefix(*r.Detail, "Dry run") {
+			t.Errorf("row %d detail = %v, want a dry-run note", r.ID, r.Detail)
+		}
 	}
 	if len(e.discord.take())+len(e.slack.take()) != 0 {
 		t.Error("dry run must not call the APIs")
@@ -399,4 +402,77 @@ func TestUnannouncedCardsAreSkipped(t *testing.T) {
 	e.enqueue(t, &Batch{}, e.userID)
 	e.run(t)
 	equal(t, "discord edit", e.discord.take(), []string{"PATCH /channels/D-CHAN/messages/msg1"})
+}
+
+// Each sent row records what was done, for the admin log; ListOutboxLog adds
+// the DM recipient's name and the card's channel and thread.
+func TestDetailRecordsWhereItWent(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	detailOf := func(kind db.OutboxKind, platform db.AuthProvider) db.ListOutboxLogRow {
+		t.Helper()
+		rows, err := e.q.ListOutboxLog(ctx, db.ListOutboxLogParams{MaxRows: 100})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, r := range rows { // newest first
+			if r.Kind == kind && r.Platform == platform {
+				return r
+			}
+		}
+		t.Fatalf("no %s/%s row", kind, platform)
+		return db.ListOutboxLogRow{}
+	}
+	want := func(r db.ListOutboxLogRow, detail string) {
+		t.Helper()
+		if r.Detail == nil || *r.Detail != detail {
+			t.Errorf("row %d detail = %v, want %q", r.ID, r.Detail, detail)
+		}
+	}
+
+	b := &Batch{}
+	b.DM([]int64{e.userID, e.slackID}, "hello")
+	e.enqueue(t, b, 0)
+	e.run(t)
+	d := detailOf(db.OutboxKindChannelUpsert, db.AuthProviderDiscord)
+	want(d, "Posted a new card in channel D-CHAN")
+	if d.FiringTitle == nil || *d.FiringTitle != "Cone 6 Glaze" || d.CardChannelID == nil || *d.CardChannelID != "D-CHAN" {
+		t.Errorf("discord card row = %+v", d)
+	}
+	want(detailOf(db.OutboxKindChannelUpsert, db.AuthProviderSlack), "Posted a new card in channel C123")
+	dm := detailOf(db.OutboxKindDm, db.AuthProviderDiscord)
+	want(dm, "Sent as a direct message to Discord user D-USER")
+	if dm.RecipientName == nil || *dm.RecipientName != "Cody" {
+		t.Errorf("discord DM recipient = %v", dm.RecipientName)
+	}
+	want(detailOf(db.OutboxKindDm, db.AuthProviderSlack), "Sent as a direct message to Slack user U-BEA")
+
+	e.enqueue(t, &Batch{}, e.userID)
+	e.run(t)
+	want(detailOf(db.OutboxKindChannelUpsert, db.AuthProviderDiscord), "Card already up to date in channel D-CHAN")
+
+	if _, err := e.q.SetFiringStatus(ctx, db.SetFiringStatusParams{ID: e.firing.ID, Status: firing.OnHold}); err != nil {
+		t.Fatal(err)
+	}
+	e.enqueue(t, &Batch{Thread: "⏸ on hold"}, e.userID)
+	e.run(t)
+	d = detailOf(db.OutboxKindChannelUpsert, db.AuthProviderDiscord)
+	want(d, "Updated the card in channel D-CHAN, then replied in its thread")
+	if d.CardThreadID == nil || *d.CardThreadID != "thread1" {
+		t.Errorf("card thread = %v", d.CardThreadID)
+	}
+
+	// The status filter.
+	failed := db.OutboxStatusFailed
+	if rows, err := e.q.ListOutboxLog(ctx, db.ListOutboxLogParams{Status: &failed, MaxRows: 100}); err != nil || len(rows) != 0 {
+		t.Errorf("failed rows = %v, %v", rows, err)
+	}
+
+	// Unannounced firings: nothing posted, and the log says why.
+	if _, err := e.pool.Exec(ctx, `DELETE FROM notification_messages; UPDATE firings SET status = 'scheduled', announce = false`); err != nil {
+		t.Fatal(err)
+	}
+	e.enqueue(t, &Batch{}, e.userID)
+	e.run(t)
+	want(detailOf(db.OutboxKindChannelUpsert, db.AuthProviderDiscord), DetailNotAnnounced)
 }

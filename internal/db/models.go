@@ -590,6 +590,7 @@ type NotificationOutbox struct {
 	LastError     *string         `json:"last_error"`
 	NextAttemptAt time.Time       `json:"next_attempt_at"`
 	CreatedAt     time.Time       `json:"created_at"`
+	Detail        *string         `json:"detail"`
 }
 
 type OauthState struct {

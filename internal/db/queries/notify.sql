@@ -12,7 +12,10 @@ LIMIT 1
 FOR UPDATE SKIP LOCKED;
 
 -- name: MarkOutboxSent :exec
-UPDATE notification_outbox SET status = 'sent', attempts = attempts + 1, last_error = NULL WHERE id = $1;
+-- detail says what was actually done (where it went, or why nothing was sent).
+UPDATE notification_outbox
+SET status = 'sent', attempts = attempts + 1, last_error = NULL, detail = sqlc.narg(detail)
+WHERE id = sqlc.arg(id);
 
 -- name: MarkOutboxRetry :exec
 UPDATE notification_outbox
@@ -25,6 +28,23 @@ WHERE id = sqlc.arg(id);
 
 -- name: ListOutbox :many
 SELECT * FROM notification_outbox ORDER BY id DESC LIMIT sqlc.arg(max_rows);
+
+-- name: ListOutboxLog :many
+-- The admin notification log: each row with the firing it's about, the DM
+-- recipient's name, and the channel/thread the firing's card lives in.
+SELECT o.*,
+       f.title          AS firing_title,
+       u.display_name   AS recipient_name,
+       m.channel_id     AS card_channel_id,
+       m.thread_id      AS card_thread_id
+FROM notification_outbox o
+LEFT JOIN firings f ON f.id = (o.payload ->> 'firing_id')::bigint
+LEFT JOIN users u ON o.kind = 'dm' AND u.id = (o.payload ->> 'user_id')::bigint
+LEFT JOIN notification_messages m
+       ON o.kind = 'channel_upsert' AND m.firing_id = f.id AND m.platform = o.platform
+WHERE (sqlc.narg(status)::outbox_status IS NULL OR o.status = sqlc.narg(status)::outbox_status)
+ORDER BY o.id DESC
+LIMIT sqlc.arg(max_rows);
 
 -- ── Channel messages (edit in place) ────────────────────────────────────────
 

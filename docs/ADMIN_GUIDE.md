@@ -171,14 +171,17 @@ Before you print:
 Every message the app sends (channel cards, thread replies, DMs) is queued first. A failed send never undoes the change that caused
 it, so a member sees "Approved" even if the DM didn't land. The outbox is where you find out why.
 
-Open **`/admin`**; the Notifications list is at the bottom (newest first). **Refresh** reloads it. Each row shows:
+Open **`/admin`**; the Notifications list is at the bottom (newest first). **Refresh** reloads it, and **All / Failed /
+Pending / Sent** filters it. Above the list it says which Discord and Slack channels new firing cards go to. Each row shows:
 
 | Part | Meaning |
 |---|---|
 | Tag **pending / sent / failed** | Waiting or retrying · delivered · gave up |
-| Platform | Discord or Slack |
-| DM or channel message, `firing #N` | What and which firing |
-| Text | The message, or the thread reply |
+| **Direct message / Channel card / Card + thread reply**, platform | What kind of message, on Discord or Slack |
+| **To** | DMs: the person's name. Cards: the channel ID (and Discord thread ID) the firing's card is in |
+| **About** | The firing, linked |
+| **Result** | What actually happened, e.g. "Posted a new card in channel …", "Updated the card …, then replied in its thread", "Sent as a direct message to Discord user …", "Not posted: this firing isn't announced in the channel", or "Will try again in 2 minutes". Rows sent before this was recorded have none |
+| Text | The DM or thread reply, in full |
 | Red line `N attempts: …` | The last error and how many tries so far |
 
 Failed sends are retried with growing waits (30 seconds, a minute, two, … up to an hour), 8 attempts in all, then marked **failed**.

@@ -389,15 +389,38 @@ type outboxDTO struct {
 	NextAttemptAt time.Time       `json:"next_attempt_at"`
 	CreatedAt     time.Time       `json:"created_at"`
 	Payload       json.RawMessage `json:"payload"`
+	// What the worker did: where it went, or why nothing was sent. Null until
+	// sent, and for rows sent before this was recorded.
+	Detail        *string `json:"detail"`
+	FiringTitle   *string `json:"firing_title"`
+	RecipientName *string `json:"recipient_name"` // DMs
+	// The channel and thread holding the firing's card, once it's been posted.
+	CardChannelID *string `json:"card_channel_id"`
+	CardThreadID  *string `json:"card_thread_id"`
 }
 
-// handleListOutbox shows recent notifications so admins can spot failures.
+// handleListOutbox shows recent notifications so admins can see who was told
+// what, where, and spot failures. ?status=pending|sent|failed filters.
 func (s *Server) handleListOutbox(w http.ResponseWriter, r *http.Request) {
 	if !userFromContext(r.Context()).Roles.CanEditSettings() {
 		s.fail(w, r, forbidden("only admins can see the notification log"))
 		return
 	}
-	rows, err := s.queries.ListOutbox(r.Context(), 100)
+	var status *db.OutboxStatus
+	if v := r.URL.Query().Get("status"); v != "" {
+		st := db.OutboxStatus(v)
+		if !st.Valid() {
+			s.fail(w, r, badRequest("status must be pending, sent or failed"))
+			return
+		}
+		status = &st
+	}
+	rows, err := s.queries.ListOutboxLog(r.Context(), db.ListOutboxLogParams{Status: status, MaxRows: 100})
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	settings, err := s.queries.GetSettings(r.Context())
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -405,10 +428,17 @@ func (s *Server) handleListOutbox(w http.ResponseWriter, r *http.Request) {
 	out := make([]outboxDTO, 0, len(rows))
 	for _, o := range rows {
 		out = append(out, outboxDTO{ID: o.ID, Kind: o.Kind, Platform: o.Platform, Status: o.Status, Attempts: o.Attempts,
-			LastError: o.LastError, NextAttemptAt: o.NextAttemptAt, CreatedAt: o.CreatedAt, Payload: o.Payload})
+			LastError: o.LastError, NextAttemptAt: o.NextAttemptAt, CreatedAt: o.CreatedAt, Payload: o.Payload,
+			Detail: o.Detail, FiringTitle: o.FiringTitle, RecipientName: o.RecipientName,
+			CardChannelID: o.CardChannelID, CardThreadID: o.CardThreadID})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"dry_run": s.notifyCfg.DryRun, "discord": s.notifyCfg.DiscordBotToken != "", "slack": s.notifyCfg.SlackBotToken != "",
+		// Where new channel cards go right now (studio settings, else the env fallback).
+		"channels": map[string]string{
+			"discord": s.notifyCfg.Channel(settings, db.AuthProviderDiscord),
+			"slack":   s.notifyCfg.Channel(settings, db.AuthProviderSlack),
+		},
 		"items": out,
 	})
 }
