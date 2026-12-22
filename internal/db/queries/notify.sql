@@ -26,6 +26,14 @@ WHERE id = sqlc.arg(id);
 UPDATE notification_outbox SET status = 'failed', attempts = attempts + 1, last_error = sqlc.arg(last_error)
 WHERE id = sqlc.arg(id);
 
+-- name: GetOutbox :one
+SELECT * FROM notification_outbox WHERE id = $1;
+
+-- name: EnqueueOutboxReturning :one
+-- An admin resend: a fresh row, returned so the log can point at it.
+INSERT INTO notification_outbox (kind, platform, payload) VALUES ($1, $2, $3)
+RETURNING *;
+
 -- name: ListOutbox :many
 SELECT * FROM notification_outbox ORDER BY id DESC LIMIT sqlc.arg(max_rows);
 

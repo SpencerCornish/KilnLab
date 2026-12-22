@@ -326,7 +326,16 @@ export interface OutboxItem {
   last_error: string | null
   next_attempt_at: string
   created_at: string
-  payload: { firing_id?: number; user_id?: number; thread?: string; text?: string }
+  payload: {
+    firing_id?: number
+    user_id?: number
+    thread?: string
+    text?: string
+    /** Set on admin resends: the row this is a copy of. */
+    resend_of?: number
+    /** Admin resend of a card as a brand-new card. */
+    repost?: boolean
+  }
   /** What the worker did: where it went, or why nothing was sent. Null until sent (and for older rows). */
   detail: string | null
   firing_title: string | null

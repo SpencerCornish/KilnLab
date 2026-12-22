@@ -3,7 +3,7 @@ import { checklist, checklistHeading } from '../copy/admin'
 import { readiness } from '../lib/readiness'
 import { Link, Navigate } from 'react-router'
 import { Alert } from '../components/firing'
-import { getNotificationLog, getSettings, listUsers, signOutUser, updateUser } from '../lib/api'
+import { getNotificationLog, getSettings, listUsers, resendNotification, signOutUser, updateUser } from '../lib/api'
 import { PageSpinner, useSession } from '../lib/session'
 import { relative } from '../lib/time'
 import type { AdminUser, OutboxItem } from '../lib/types'
@@ -112,12 +112,37 @@ const FILTERS: { label: string; status?: OutboxItem['status'] }[] = [
 function NotificationLogSection() {
   const [filter, setFilter] = useState<OutboxItem['status'] | undefined>()
   const { data, error, reload } = useLoad(() => getNotificationLog(filter), [filter])
+  const [busy, setBusy] = useState<number | null>(null)
+  const [notice, setNotice] = useState<{ kind: 'info' | 'error'; text: string } | null>(null)
   if (error) return <Alert kind="error">{error}</Alert>
   if (!data) return <PageSpinner />
   const mode = data.dry_run
     ? 'Dry run: messages are logged, not sent.'
     : [data.discord ? 'Discord on' : 'Discord off (no bot token)', data.slack ? 'Slack on' : 'Slack off (no bot token)'].join(' · ')
   const channel = (p: OutboxItem['platform']) => data.channels[p] || 'not set'
+
+  async function resend(o: OutboxItem, repost: boolean) {
+    if (
+      repost &&
+      !window.confirm(
+        `Post a new card for this firing in ${PLATFORM[o.platform]} channel ${channel(o.platform)}? ` +
+          'The old card (if any) stays where it is, and future updates go to the new one.',
+      )
+    )
+      return
+    setBusy(o.id)
+    setNotice(null)
+    try {
+      const res = await resendNotification(o.id, repost)
+      setNotice({ kind: 'info', text: `Queued as #${res.id}. Tap Refresh in a few seconds to see how it went.` })
+      await reload()
+    } catch (e) {
+      setNotice({ kind: 'error', text: e instanceof Error ? e.message : String(e) })
+    } finally {
+      setBusy(null)
+    }
+  }
+
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-3">
@@ -144,12 +169,19 @@ function NotificationLogSection() {
           </button>
         ))}
       </div>
+      {notice && <Alert kind={notice.kind}>{notice.text}</Alert>}
       {data.items.length === 0 && (
         <p className="kc-caption kc-caption--body">{filter ? `No ${filter} notifications.` : 'Nothing sent yet.'}</p>
       )}
       <ul className="space-y-2">
         {data.items.map((o) => (
-          <NotificationItem key={o.id} o={o} configuredChannel={data.channels[o.platform]} />
+          <NotificationItem
+            key={o.id}
+            o={o}
+            configuredChannel={data.channels[o.platform]}
+            busy={busy === o.id}
+            onResend={(repost) => void resend(o, repost)}
+          />
         ))}
       </ul>
     </section>
@@ -157,9 +189,26 @@ function NotificationLogSection() {
 }
 
 /** One outbox row: what it was, who or where it went to, what it was about, and what happened. */
-function NotificationItem({ o, configuredChannel }: { o: OutboxItem; configuredChannel: string }) {
+function NotificationItem({
+  o,
+  configuredChannel,
+  busy,
+  onResend,
+}: {
+  o: OutboxItem
+  configuredChannel: string
+  busy: boolean
+  onResend: (repost: boolean) => void
+}) {
   const dm = o.kind === 'dm'
-  const what = dm ? 'Direct message' : o.payload.thread ? 'Card + thread reply' : 'Channel card'
+  const what = dm
+    ? 'Direct message'
+    : o.payload.repost
+      ? 'New card (repost)'
+      : o.payload.thread
+        ? 'Card + thread reply'
+        : 'Channel card'
+  const notAnnounced = !dm && o.status === 'sent' && !!o.detail?.startsWith('Not posted')
   const to = dm
     ? (o.recipient_name ?? (o.payload.user_id ? `user #${o.payload.user_id}` : 'unknown'))
     : `${PLATFORM[o.platform]} channel ${o.card_channel_id ?? (configuredChannel || '(not set)')}` +
@@ -178,7 +227,10 @@ function NotificationItem({ o, configuredChannel }: { o: OutboxItem; configuredC
       <div className="flex flex-wrap items-center gap-2">
         <span className={`kc-tag ${OUTBOX_STATUS[o.status]}`}>{o.status}</span>
         <span className="kc-label">{what}</span>
-        <span className="kc-caption">{PLATFORM[o.platform]}</span>
+        <span className="kc-caption">
+          {PLATFORM[o.platform]} · #{o.id}
+          {o.payload.resend_of && ` · resend of #${o.payload.resend_of}`}
+        </span>
         <span className="kc-caption ml-auto" title={new Date(o.created_at).toLocaleString()}>
           {relative(o.created_at)}
         </span>
@@ -208,12 +260,36 @@ function NotificationItem({ o, configuredChannel }: { o: OutboxItem; configuredC
           {message}
         </p>
       ) : (
-        !dm && <p className="kc-caption kc-caption--body">Refreshes the firing’s card with its latest details.</p>
+        !dm && (
+          <p className="kc-caption kc-caption--body">
+            {o.payload.repost
+              ? 'Posts a fresh card for the firing in the channel set now.'
+              : 'Refreshes the firing’s card with its latest details.'}
+          </p>
+        )
       )}
       {o.last_error && (
         <p className="kc-warning break-words">
           {o.attempts} attempt{o.attempts === 1 ? '' : 's'}: {o.last_error}
         </p>
+      )}
+      {notAnnounced && (
+        <p className="kc-caption kc-caption--body">
+          Cards are only posted for announced firings: accepted, and not already full when accepted. Resending won’t
+          change that.
+        </p>
+      )}
+      {o.status !== 'pending' && (
+        <div className="kc-keys">
+          <button type="button" disabled={busy} onClick={() => onResend(false)} className="kc-key kc-key--sm">
+            {dm ? 'Send again' : o.payload.thread ? 'Resend card + reply' : 'Update card again'}
+          </button>
+          {!dm && (
+            <button type="button" disabled={busy} onClick={() => onResend(true)} className="kc-key kc-key--sm">
+              Post as new card
+            </button>
+          )}
+        </div>
       )}
     </li>
   )

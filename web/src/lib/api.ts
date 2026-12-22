@@ -149,6 +149,10 @@ export const signOutUser = (id: number) => request<void>(`/admin/users/${id}/sig
 export const getNotificationLog = (status?: OutboxItem['status']) =>
   request<NotificationLog>(`/admin/notifications${status ? `?status=${status}` : ''}`)
 
+/** Queue a copy of a sent/failed notification. repost (cards only) posts a brand-new card. */
+export const resendNotification = (id: number, repost = false) =>
+  request<{ id: number }>(`/admin/notifications/${id}/resend`, json('POST', { repost }))
+
 /** Everyone who has signed in (kiln masters only), for adding someone to a firing. */
 export const listPeople = () => request<Person[]>('/people')
 

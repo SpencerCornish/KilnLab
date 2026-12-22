@@ -408,7 +408,8 @@ Other events:
 
 Every row in the outbox is listed on `/admin` with its recipient (DMs), firing, and the channel/thread of the card;
 once sent it records what was done (posted / updated / unchanged, thread reply, DM'd platform user, not announced,
-dry run) (D84).
+dry run) (D84). Admins can resend any sent or failed row: DMs as they were, cards refreshed (or posted as a new card
+in the current channel) (D85).
 
 ---
 

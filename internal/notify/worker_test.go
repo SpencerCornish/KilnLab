@@ -3,6 +3,7 @@ package notify
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -475,4 +476,43 @@ func TestDetailRecordsWhereItWent(t *testing.T) {
 	e.enqueue(t, &Batch{}, e.userID)
 	e.run(t)
 	want(detailOf(db.OutboxKindChannelUpsert, db.AuthProviderDiscord), DetailNotAnnounced)
+}
+
+// Admin resends (D85): force edits an unchanged card; repost posts a new card
+// (and a new Discord thread) instead of touching the old one.
+func TestResendForceAndRepost(t *testing.T) {
+	e := newEnv(t)
+	e.cfg.SlackBotToken = ""
+	ctx := context.Background()
+	e.enqueue(t, &Batch{}, e.userID)
+	e.run(t)
+	equal(t, "first post", e.discord.take(), []string{"POST /channels/D-CHAN/messages"})
+
+	raw := func(s string) {
+		t.Helper()
+		if err := e.q.EnqueueOutbox(ctx, db.EnqueueOutboxParams{Kind: db.OutboxKindChannelUpsert,
+			Platform: db.AuthProviderDiscord, Payload: []byte(s)}); err != nil {
+			t.Fatal(err)
+		}
+		e.run(t)
+	}
+	raw(fmt.Sprintf(`{"firing_id": %d, "force": true}`, e.firing.ID))
+	equal(t, "forced edit", e.discord.take(), []string{"PATCH /channels/D-CHAN/messages/msg1"})
+
+	e.discord.handler = func(w http.ResponseWriter, r *http.Request, _ map[string]any) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/threads"):
+			_, _ = w.Write([]byte(`{"id":"thread2"}`))
+		default:
+			_, _ = w.Write([]byte(`{"id":"msg2"}`))
+		}
+	}
+	raw(fmt.Sprintf(`{"firing_id": %d, "force": true, "repost": true, "thread": "🔥 Firing started"}`, e.firing.ID))
+	equal(t, "repost", e.discord.take(), []string{
+		"POST /channels/D-CHAN/messages", "POST /channels/D-CHAN/messages/msg2/threads", "POST /channels/thread2/messages",
+	})
+	msg, err := e.q.GetNotificationMessage(ctx, db.GetNotificationMessageParams{FiringID: e.firing.ID, Platform: db.AuthProviderDiscord})
+	if err != nil || msg.MessageID != "msg2" || msg.ThreadID == nil || *msg.ThreadID != "thread2" {
+		t.Fatalf("stored message after repost = %+v, %v", msg, err)
+	}
 }

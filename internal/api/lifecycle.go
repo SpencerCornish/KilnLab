@@ -442,3 +442,68 @@ func (s *Server) handleListOutbox(w http.ResponseWriter, r *http.Request) {
 		"items": out,
 	})
 }
+
+type resendInput struct {
+	// Channel cards only: post a brand-new card in the channel configured now
+	// instead of updating the existing one.
+	Repost bool `json:"repost"`
+}
+
+// handleResendOutbox queues a copy of a sent or failed notification (D85). A
+// DM is sent again as it was. A channel card is refreshed even if nothing
+// changed, with its thread reply (if any) posted again; with repost, the old
+// card is forgotten and a new one is posted. Payloads carry resend_of so the
+// log can show where a row came from.
+func (s *Server) handleResendOutbox(w http.ResponseWriter, r *http.Request) {
+	if !userFromContext(r.Context()).Roles.CanEditSettings() {
+		s.fail(w, r, forbidden("only admins can resend notifications"))
+		return
+	}
+	id, err := idParam(r, "id")
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	var in resendInput
+	if !s.readOptionalJSON(w, r, &in) {
+		return
+	}
+	row, err := s.queries.GetOutbox(r.Context(), id)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if row.Status == db.OutboxStatusPending {
+		s.fail(w, r, conflict("this notification is still queued; it will be sent shortly"))
+		return
+	}
+	if in.Repost && row.Kind != db.OutboxKindChannelUpsert {
+		s.fail(w, r, badRequest("only channel cards can be posted as a new card"))
+		return
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(row.Payload, &payload); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	payload["resend_of"] = row.ID
+	delete(payload, "repost")
+	if row.Kind == db.OutboxKindChannelUpsert {
+		payload["force"] = true
+		if in.Repost {
+			payload["repost"] = true
+		}
+	}
+	raw, _ := json.Marshal(payload)
+	created, err := s.queries.EnqueueOutboxReturning(r.Context(), db.EnqueueOutboxReturningParams{
+		Kind: row.Kind, Platform: row.Platform, Payload: raw,
+	})
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.logger.Info("notification resent by admin", "from", row.ID, "new", created.ID,
+		"by", userFromContext(r.Context()).ID, "repost", in.Repost)
+	s.notifier.Kick()
+	writeJSON(w, http.StatusCreated, map[string]any{"id": created.ID})
+}

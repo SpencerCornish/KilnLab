@@ -71,6 +71,11 @@ func (b *Batch) DM(userIDs []int64, text string) {
 type upsertPayload struct {
 	FiringID int64  `json:"firing_id"`
 	Thread   string `json:"thread,omitempty"`
+	// Admin resends (D85). Force edits the card even if nothing changed.
+	// Repost forgets the existing card and posts a new one in the channel
+	// configured now; the old message is left where it is.
+	Force  bool `json:"force,omitempty"`
+	Repost bool `json:"repost,omitempty"`
 }
 
 type dmPayload struct {

@@ -184,6 +184,14 @@ Pending / Sent** filters it. Above the list it says which Discord and Slack chan
 | Text | The DM or thread reply, in full |
 | Red line `N attempts: …` | The last error and how many tries so far |
 
+**Resending.** Every sent or failed row has buttons to queue a copy (it shows up as "resend of #N"):
+
+- **Send again** (DMs): the same message to the same person.
+- **Update card again** / **Resend card + reply** (cards): refreshes the firing's card even if nothing changed, and posts the thread reply again if there was one.
+- **Post as new card** (cards): use this when the card went to the wrong channel, was deleted, or never showed up. It posts a fresh card in the channel set now, and future updates go there. The old message isn't deleted.
+
+A firing that was full when it was accepted is never announced, so its card isn't posted however many times you resend.
+
 Failed sends are retried with growing waits (30 seconds, a minute, two, … up to an hour), 8 attempts in all, then marked **failed**.
 
 Common causes:

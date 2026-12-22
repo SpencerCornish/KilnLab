@@ -55,6 +55,36 @@ func (q *Queries) EnqueueOutbox(ctx context.Context, arg EnqueueOutboxParams) er
 	return err
 }
 
+const enqueueOutboxReturning = `-- name: EnqueueOutboxReturning :one
+INSERT INTO notification_outbox (kind, platform, payload) VALUES ($1, $2, $3)
+RETURNING id, kind, platform, payload, status, attempts, last_error, next_attempt_at, created_at, detail
+`
+
+type EnqueueOutboxReturningParams struct {
+	Kind     OutboxKind      `json:"kind"`
+	Platform AuthProvider    `json:"platform"`
+	Payload  json.RawMessage `json:"payload"`
+}
+
+// An admin resend: a fresh row, returned so the log can point at it.
+func (q *Queries) EnqueueOutboxReturning(ctx context.Context, arg EnqueueOutboxReturningParams) (NotificationOutbox, error) {
+	row := q.db.QueryRow(ctx, enqueueOutboxReturning, arg.Kind, arg.Platform, arg.Payload)
+	var i NotificationOutbox
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Platform,
+		&i.Payload,
+		&i.Status,
+		&i.Attempts,
+		&i.LastError,
+		&i.NextAttemptAt,
+		&i.CreatedAt,
+		&i.Detail,
+	)
+	return i, err
+}
+
 const getNotificationMessage = `-- name: GetNotificationMessage :one
 
 SELECT id, firing_id, platform, channel_id, message_id, thread_id, last_rendered_hash, updated_at FROM notification_messages WHERE firing_id = $1 AND platform = $2
@@ -78,6 +108,28 @@ func (q *Queries) GetNotificationMessage(ctx context.Context, arg GetNotificatio
 		&i.ThreadID,
 		&i.LastRenderedHash,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getOutbox = `-- name: GetOutbox :one
+SELECT id, kind, platform, payload, status, attempts, last_error, next_attempt_at, created_at, detail FROM notification_outbox WHERE id = $1
+`
+
+func (q *Queries) GetOutbox(ctx context.Context, id int64) (NotificationOutbox, error) {
+	row := q.db.QueryRow(ctx, getOutbox, id)
+	var i NotificationOutbox
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Platform,
+		&i.Payload,
+		&i.Status,
+		&i.Attempts,
+		&i.LastError,
+		&i.NextAttemptAt,
+		&i.CreatedAt,
+		&i.Detail,
 	)
 	return i, err
 }

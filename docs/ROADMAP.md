@@ -194,6 +194,7 @@ baseline is frozen and changes are incremental migrations (O1).
 |---|:-:|---|
 | Admin notification log: recipient, firing, channel/thread, what was done, status filter | ✅ | D84. Migration `002_outbox_detail` (additive column; back up before deploying). Unit + integration tested |
 | Kiln masters add someone to a firing (approved, DMed, then gets participant DMs) | ✅ | D83. `POST /api/firings/{id}/participants`, `GET /api/people`. Checked at 390px in headless Chrome; not yet on a real phone |
+| Resend a notification from the admin log (DM again, refresh card, post as new card) | ✅ | D85. `POST /api/admin/notifications/{id}/resend`. Unit + integration tested; checked at 390px |
 | Admin assigns a firing to a specific kiln master | ⬜ | Asked about 2026-12-21; owner said not for now. Could reuse `ClaimFiring` / `ReassignFiring` with an admin-only `user_id` |
 
 ---

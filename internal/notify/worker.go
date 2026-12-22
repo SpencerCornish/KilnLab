@@ -259,6 +259,12 @@ func (w *Worker) upsert(ctx context.Context, q *db.Queries, platform db.AuthProv
 		w.log.Debug("channel card skipped", "platform", platform, "firing", f.ID, "status", f.Status)
 		return DetailNotAnnounced, nil
 	}
+	if p.Repost && exists {
+		// Start over: a new card (and, on Discord, a new thread) in the
+		// channel configured now. The old message stays in its channel.
+		exists = false
+		msg = db.NotificationMessage{}
+	}
 	st, err := q.GetSettings(ctx)
 	if err != nil {
 		return "", err
@@ -304,7 +310,7 @@ func (w *Worker) upsert(ctx context.Context, q *db.Queries, platform db.AuthProv
 		switch {
 		case !exists:
 			err = post()
-		case msg.LastRenderedHash != hash:
+		case p.Force || msg.LastRenderedHash != hash:
 			if err = w.discord.EditCard(ctx, msg.ChannelID, msg.MessageID, card); err == nil {
 				msg.LastRenderedHash = hash
 				action = cardEdited
@@ -350,7 +356,7 @@ func (w *Worker) upsert(ctx context.Context, q *db.Queries, platform db.AuthProv
 		switch {
 		case !exists:
 			err = post()
-		case msg.LastRenderedHash != hash:
+		case p.Force || msg.LastRenderedHash != hash:
 			if err = w.slack.UpdateCard(ctx, msg.ChannelID, msg.MessageID, card); err == nil {
 				msg.LastRenderedHash = hash
 				action = cardEdited
