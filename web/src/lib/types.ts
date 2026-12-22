@@ -355,6 +355,44 @@ export interface NotificationLog {
   items: OutboxItem[]
 }
 
+/** Activity feed filter (?category=). Firing rows are always 'firing'; automatic ones have source 'system'. */
+export type ActivityCategory = 'firing' | 'auth' | 'admin' | 'system'
+
+/** One row of the admin activity feed: a firing event or an audit_log entry. */
+export interface ActivityItem {
+  /** Which table it came from. */
+  kind: 'firing' | 'audit'
+  id: number
+  /** When it was recorded. */
+  at: string
+  category: ActivityCategory
+  /** Null: automatic, or nobody was signed in (a refused sign-in). */
+  actor: { id: number; name: string } | null
+  /** audit: e.g. 'settings.updated'; firing: the event type, e.g. 'status_change'. */
+  action: string
+  source: 'web' | 'kiln_qr' | 'system'
+  // audit rows
+  summary?: string
+  target_type?: string
+  target_id?: number
+  details?: { changes?: { field: string; from: unknown; to: unknown }[] } & Record<string, unknown>
+  client_ip?: string
+  // firing rows
+  firing_id?: number
+  firing_title?: string
+  from_status?: FiringStatus
+  to_status?: FiringStatus
+  note?: string
+  /** When it actually happened, if that differs from `at` (back-dated by a kiln master, or caught up by a job). */
+  occurred_at?: string
+}
+
+export interface ActivityPage {
+  items: ActivityItem[]
+  /** Cursor for the next (older) page, or null at the end. */
+  next: string | null
+}
+
 /** Someone who has signed in, for the kiln master's "Add someone" picker. */
 export interface Person {
   id: number

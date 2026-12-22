@@ -13,5 +13,6 @@ INSERT INTO kiln_blackouts (kiln_id, start_date, end_date, reason, created_by)
 VALUES (sqlc.arg(kiln_id), sqlc.arg(start_date), sqlc.arg(end_date), sqlc.arg(reason), sqlc.narg(created_by))
 RETURNING *;
 
--- name: DeleteBlackout :execrows
-DELETE FROM kiln_blackouts WHERE id = $1;
+-- name: DeleteBlackout :one
+-- Returns the deleted row (for the audit log); no rows → not found.
+DELETE FROM kiln_blackouts WHERE id = $1 RETURNING *;

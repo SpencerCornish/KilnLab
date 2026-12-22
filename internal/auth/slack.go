@@ -101,7 +101,7 @@ func (s *Slack) Exchange(ctx context.Context, code string) (*Identity, error) {
 		return nil, fmt.Errorf("slack userInfo: %s", ui.Error)
 	}
 	if ui.TeamID != s.teamID {
-		return nil, &RejectedError{Code: RejectWrongWorkspace}
+		return nil, &RejectedError{Code: RejectWrongWorkspace, Name: strings.TrimSpace(ui.Name), ProviderUserID: ui.Sub}
 	}
 
 	id := &Identity{
@@ -119,10 +119,10 @@ func (s *Slack) Exchange(ctx context.Context, code string) (*Identity, error) {
 			return nil, fmt.Errorf("slack users.info: %v %s", err, info.Error)
 		}
 		if info.User.Deleted {
-			return nil, &RejectedError{Code: RejectSlackDeactivated}
+			return nil, &RejectedError{Code: RejectSlackDeactivated, Name: id.DisplayName, ProviderUserID: ui.Sub}
 		}
 		if !s.allowGuests && (info.User.IsRestricted || info.User.IsUltraRestricted) {
-			return nil, &RejectedError{Code: RejectSlackGuest}
+			return nil, &RejectedError{Code: RejectSlackGuest, Name: id.DisplayName, ProviderUserID: ui.Sub}
 		}
 		if dn := strings.TrimSpace(info.User.Profile.DisplayName); dn != "" {
 			id.DisplayName = dn

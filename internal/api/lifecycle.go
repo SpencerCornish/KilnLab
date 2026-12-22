@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/spencercornish/kilnlab/internal/audit"
 	"github.com/spencercornish/kilnlab/internal/db"
 	"github.com/spencercornish/kilnlab/internal/firing"
 	"github.com/spencercornish/kilnlab/internal/notify"
@@ -335,13 +336,20 @@ func (s *Server) handleUpdateUser(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		return db.InTx(r.Context(), s.pool, func(q *db.Queries) error {
-			if _, err := q.GetUser(r.Context(), id); err != nil {
+			target, err := q.GetUser(r.Context(), id)
+			if err != nil {
 				return err
 			}
-			if in.Admin != nil {
+			if in.Admin != nil && *in.Admin != target.IsAdmin {
 				if _, err := q.SetUserAdmin(r.Context(), db.SetUserAdminParams{ID: id, IsAdmin: *in.Admin}); err != nil {
 					return err
 				}
+				e := auditEntry{Action: audit.UserAdminGranted, TargetType: audit.TargetUser, TargetID: id,
+					Summary: "Made " + target.DisplayName + " an admin"}
+				if !*in.Admin {
+					e.Action, e.Summary = audit.UserAdminRevoked, "Removed admin access from "+target.DisplayName
+				}
+				return s.audit(r.Context(), q, r, e)
 			}
 			return nil
 		})
@@ -362,12 +370,22 @@ func (s *Server) handleSignOutUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id, err := idParam(r, "id")
-	if err == nil {
-		_, err = s.queries.GetUser(r.Context(), id)
-	}
 	var n int64
 	if err == nil {
-		n, err = s.queries.DeleteUserSessions(r.Context(), id)
+		err = db.InTx(r.Context(), s.pool, func(q *db.Queries) error {
+			target, err := q.GetUser(r.Context(), id)
+			if err != nil {
+				return err
+			}
+			if n, err = q.DeleteUserSessions(r.Context(), id); err != nil {
+				return err
+			}
+			return s.audit(r.Context(), q, r, auditEntry{
+				Action: audit.UserSignedOut, TargetType: audit.TargetUser, TargetID: id,
+				Summary: fmt.Sprintf("Signed %s out everywhere (%d session%s)", target.DisplayName, n, plural(n)),
+				Details: map[string]int64{"sessions": n},
+			})
+		})
 	}
 	if err != nil {
 		s.fail(w, r, err)

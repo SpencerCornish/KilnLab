@@ -250,6 +250,11 @@ func TestLogoutRequiresCSRF(t *testing.T) {
 	if code, _ := getMe(t, c, env.srv.URL); code != http.StatusUnauthorized {
 		t.Fatalf("/me after logout = %d", code)
 	}
+	var signOuts int
+	if err := env.pool.QueryRow(context.Background(),
+		`SELECT count(*) FROM audit_log WHERE action = 'auth.sign_out' AND actor_user_id IS NOT NULL`).Scan(&signOuts); err != nil || signOuts != 1 {
+		t.Fatalf("sign-out audit rows = %d (%v), want 1", signOuts, err)
+	}
 }
 
 // studioLoc is the default studio timezone (settings.timezone).

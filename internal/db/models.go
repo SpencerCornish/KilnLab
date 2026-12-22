@@ -458,6 +458,19 @@ type Account struct {
 	UpdatedAt             time.Time    `json:"updated_at"`
 }
 
+type AuditLog struct {
+	ID          int64           `json:"id"`
+	OccurredAt  time.Time       `json:"occurred_at"`
+	ActorUserID *int64          `json:"actor_user_id"`
+	Action      string          `json:"action"`
+	TargetType  *string         `json:"target_type"`
+	TargetID    *int64          `json:"target_id"`
+	Summary     string          `json:"summary"`
+	Details     json.RawMessage `json:"details"`
+	ClientIp    *string         `json:"client_ip"`
+	Source      EventSource     `json:"source"`
+}
+
 type Firing struct {
 	ID                         int64        `json:"id"`
 	KilnID                     int64        `json:"kiln_id"`

@@ -25,6 +25,10 @@ export function AdminIndexPage() {
       <Link to="/admin/qr" className="kc-key kc-key--block">
         Printable QR codes
       </Link>
+      <Link to="/admin/activity" className="kc-key kc-key--block kc-key--sub">
+        Activity log
+        <span className="kc-key__sub">Who did what: firings, sign-ins, admin changes</span>
+      </Link>
       <NotificationLogSection />
     </div>
   )

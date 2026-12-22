@@ -1,8 +1,8 @@
 package api
 
 import (
-	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -11,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/spencercornish/kilnlab/internal/audit"
 	"github.com/spencercornish/kilnlab/internal/auth"
 	"github.com/spencercornish/kilnlab/internal/config"
 	"github.com/spencercornish/kilnlab/internal/db"
@@ -123,6 +124,20 @@ func (s *Server) handleAuthCallback(w http.ResponseWriter, r *http.Request) {
 		var rej *auth.RejectedError
 		if errors.As(err, &rej) {
 			s.logger.Info("login rejected", "provider", p.Name(), "code", rej.Code)
+			// Nothing changed, so a failure to record this mustn't block the reply.
+			summary := fmt.Sprintf("Sign-in with %s refused (%s)", providerLabel(p.Name()), rejectLabel(rej.Code))
+			if rej.Name != "" {
+				summary = fmt.Sprintf("Sign-in with %s refused for %s (%s)", providerLabel(p.Name()), rej.Name, rejectLabel(rej.Code))
+			}
+			details := map[string]string{"provider": p.Name(), "code": rej.Code}
+			if rej.ProviderUserID != "" {
+				details["provider_user_id"] = rej.ProviderUserID
+			}
+			if err := s.auditAs(r.Context(), s.queries, r, nil, auditEntry{
+				Action: audit.SignInRefused, Summary: summary, Details: details,
+			}); err != nil {
+				s.logger.Error("audit refused sign-in failed", "error", err)
+			}
 			s.loginErrorRedirect(w, r, rej.Code, st.ReturnTo)
 			return
 		}
@@ -131,7 +146,7 @@ func (s *Server) handleAuthCallback(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if err := s.signIn(r.Context(), w, ident); err != nil {
+	if err := s.signIn(r, w, ident, nil); err != nil {
 		s.logger.Error("sign in failed", "provider", p.Name(), "error", err)
 		s.loginErrorRedirect(w, r, "failed", st.ReturnTo)
 		return
@@ -140,8 +155,9 @@ func (s *Server) handleAuthCallback(w http.ResponseWriter, r *http.Request) {
 }
 
 // signIn upserts the user and account from a verified identity, re-deriving
-// roles, and starts a session.
-func (s *Server) signIn(ctx context.Context, w http.ResponseWriter, ident *auth.Identity) error {
+// roles, and starts a session. extra adds facts to the audit record (dev login).
+func (s *Server) signIn(r *http.Request, w http.ResponseWriter, ident *auth.Identity, extra map[string]any) error {
+	ctx := r.Context()
 	grantAdmin := s.cfg.IsBootstrapAdmin(ident.Provider, ident.ProviderUserID)
 	var avatar *string
 	if ident.AvatarURL != "" {
@@ -153,8 +169,10 @@ func (s *Server) signIn(ctx context.Context, w http.ResponseWriter, ident *auth.
 			ProviderUserID: ident.ProviderUserID,
 		})
 		var userID int64
+		newUser := false
 		switch {
 		case errors.Is(err, pgx.ErrNoRows):
+			newUser = true
 			u, err := q.CreateUser(ctx, db.CreateUserParams{
 				DisplayName: ident.DisplayName,
 				AvatarUrl:   avatar,
@@ -194,13 +212,66 @@ func (s *Server) signIn(ctx context.Context, w http.ResponseWriter, ident *auth.
 			}
 			userID = acct.UserID
 		}
-		return s.createSession(ctx, w, q, userID)
+		if err := s.createSession(ctx, w, q, userID); err != nil {
+			return err
+		}
+		details := map[string]any{"provider": ident.Provider, "kiln_master": ident.IsKilnMaster}
+		summary := "Signed in with " + providerLabel(ident.Provider)
+		if newUser {
+			details["new_user"] = true
+			summary += " for the first time"
+		}
+		if grantAdmin {
+			details["bootstrap_admin"] = true // ADMIN_USER_IDS
+		}
+		for k, v := range extra {
+			details[k] = v
+		}
+		return s.auditAs(ctx, q, r, &userID, auditEntry{
+			Action: audit.SignIn, TargetType: audit.TargetUser, TargetID: userID, Summary: summary, Details: details,
+		})
 	})
+}
+
+func providerLabel(p string) string {
+	switch p {
+	case "discord":
+		return "Discord"
+	case "slack":
+		return "Slack"
+	}
+	return p
+}
+
+// rejectLabel words the auth.Reject* codes for the audit log.
+func rejectLabel(code string) string {
+	switch code {
+	case auth.RejectNotInGuild:
+		return "not in the ArtLab Discord server"
+	case auth.RejectWrongWorkspace:
+		return "wrong Slack workspace"
+	case auth.RejectSlackGuest:
+		return "Slack guest account"
+	case auth.RejectSlackDeactivated:
+		return "deactivated Slack account"
+	}
+	return code
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
 	if c, err := r.Cookie(config.SessionCookieName); err == nil && c.Value != "" {
-		if err := s.queries.DeleteSession(r.Context(), sha256Hex(c.Value)); err != nil {
+		err := db.InTx(r.Context(), s.pool, func(q *db.Queries) error {
+			if err := q.DeleteSession(r.Context(), sha256Hex(c.Value)); err != nil {
+				return err
+			}
+			if u := userFromContext(r.Context()); u != nil {
+				return s.audit(r.Context(), q, r, auditEntry{
+					Action: audit.SignOut, TargetType: audit.TargetUser, TargetID: u.ID, Summary: "Signed out",
+				})
+			}
+			return nil
+		})
+		if err != nil {
 			s.writeError(w, r, http.StatusInternalServerError, "sign out failed", err)
 			return
 		}
@@ -262,7 +333,7 @@ func (s *Server) handleDevLogin(w http.ResponseWriter, r *http.Request) {
 		DisplayName:    req.Name,
 		IsKilnMaster:   req.KilnMaster,
 	}
-	err := s.signIn(r.Context(), w, ident)
+	err := s.signIn(r, w, ident, map[string]any{"dev_login": true, "admin": req.Admin})
 	if err == nil {
 		// Dev login can also set the admin flag, which is normally managed in-app.
 		_, err = s.pool.Exec(r.Context(),
