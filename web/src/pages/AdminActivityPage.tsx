@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router'
 import { Alert, STATUS_LABELS } from '../components/firing'
 import { getActivity } from '../lib/api'
@@ -30,32 +30,44 @@ export function AdminActivityPage() {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [version, setVersion] = useState(0) // bump to refresh
+  const generation = useRef(0)
 
   useEffect(() => {
-    let live = true
+    const request = ++generation.current
     setItems(null)
+    setNext(null)
+    setBusy(false)
     setError(null)
     getActivity({ category, actor })
-      .then((p) => live && (setItems(p.items), setNext(p.next)))
-      .catch((e) => live && setError(e instanceof Error ? e.message : String(e)))
+      .then((p) => {
+        if (generation.current !== request) return
+        setItems(p.items)
+        setNext(p.next)
+      })
+      .catch((e) => {
+        if (generation.current === request) setError(e instanceof Error ? e.message : String(e))
+      })
     return () => {
-      live = false
+      if (generation.current === request) generation.current++
     }
   }, [category, actor, version])
 
   if (!me?.roles.admin) return <Navigate to="/" replace />
 
   async function loadOlder() {
-    if (!next) return
+    if (!next || busy) return
+    const request = generation.current
     setBusy(true)
+    setError(null)
     try {
       const p = await getActivity({ category, actor, before: next })
+      if (generation.current !== request) return
       setItems((cur) => [...(cur ?? []), ...p.items])
       setNext(p.next)
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      if (generation.current === request) setError(e instanceof Error ? e.message : String(e))
     } finally {
-      setBusy(false)
+      if (generation.current === request) setBusy(false)
     }
   }
 

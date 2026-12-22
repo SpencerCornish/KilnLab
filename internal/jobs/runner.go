@@ -395,48 +395,54 @@ func (r *Runner) RecheckMembers(ctx context.Context) error {
 			continue
 		}
 		km := m.Member && m.KilnMaster
-		if km != a.IsKilnMaster {
-			if err := q.SetAccountKilnMaster(ctx, db.SetAccountKilnMasterParams{ID: a.ID, IsKilnMaster: km}); err != nil {
-				errs = append(errs, err)
-				continue
-			}
-			r.log.Info("kiln master role changed", "user", a.UserID, "provider", a.Provider, "kiln_master", km)
-			summary := "%s lost the Kiln Master role"
-			if km {
-				summary = "%s got the Kiln Master role"
-			}
-			if err := r.auditMember(ctx, q, a, audit.MemberKilnMasterChanged, summary, map[string]any{"kiln_master": km}); err != nil {
-				errs = append(errs, err)
-			}
-		}
-		if !km {
-			// If that was their last KM account, don't leave active firings with a
-			// stale owner: treat them as unclaimed for all notifications and UI.
-			if still, err := q.UserIsKilnMaster(ctx, a.UserID); err != nil {
-				errs = append(errs, err)
-			} else if !still {
-				if err := q.ClearManagedFirings(ctx, &a.UserID); err != nil {
-					errs = append(errs, err)
+		// Keep every database change and its audit row atomic. The provider call
+		// stays outside the transaction; only the short local critical section is here.
+		if err := db.InTx(ctx, r.pool, func(q *db.Queries) error {
+			if km != a.IsKilnMaster {
+				if err := q.SetAccountKilnMaster(ctx, db.SetAccountKilnMasterParams{ID: a.ID, IsKilnMaster: km}); err != nil {
+					return err
+				}
+				r.log.Info("kiln master role changed", "user", a.UserID, "provider", a.Provider, "kiln_master", km)
+				summary := "%s lost the Kiln Master role"
+				if km {
+					summary = "%s got the Kiln Master role"
+				}
+				if err := r.auditMember(ctx, q, a, audit.MemberKilnMasterChanged, summary, map[string]any{"kiln_master": km}); err != nil {
+					return err
 				}
 			}
-		}
-		if !m.Member {
+			if !km {
+				// If that was their last KM account, don't leave active firings with a
+				// stale owner: treat them as unclaimed for all notifications and UI.
+				still, err := q.UserIsKilnMaster(ctx, a.UserID)
+				if err != nil {
+					return err
+				}
+				if !still {
+					if err := q.ClearManagedFirings(ctx, &a.UserID); err != nil {
+						return err
+					}
+				}
+			}
+			if m.Member {
+				return nil
+			}
 			n, err := q.DeleteUserSessions(ctx, a.UserID)
 			if err != nil {
-				errs = append(errs, err)
-				continue
+				return err
 			}
-			if n > 0 {
-				r.log.Info("signed out: no longer a member", "user", a.UserID, "provider", a.Provider, "sessions", n)
-				where := "the ArtLab Discord server"
-				if a.Provider == db.AuthProviderSlack {
-					where = "the Slack workspace"
-				}
-				if err := r.auditMember(ctx, q, a, audit.MemberSignedOut, "Signed %s out: no longer in "+where,
-					map[string]any{"sessions": n}); err != nil {
-					errs = append(errs, err)
-				}
+			if n == 0 {
+				return nil
 			}
+			r.log.Info("signed out: no longer a member", "user", a.UserID, "provider", a.Provider, "sessions", n)
+			where := "the ArtLab Discord server"
+			if a.Provider == db.AuthProviderSlack {
+				where = "the Slack workspace"
+			}
+			return r.auditMember(ctx, q, a, audit.MemberSignedOut, "Signed %s out: no longer in "+where,
+				map[string]any{"sessions": n})
+		}); err != nil {
+			errs = append(errs, err)
 		}
 	}
 	return errors.Join(errs...)
