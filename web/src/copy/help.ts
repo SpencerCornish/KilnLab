@@ -189,7 +189,7 @@ To work someone in, even after requests close or once the kiln is going, tap **A
 /** Only terms without their own section above. */
 export const glossary: { term: string; definition: string }[] = [
   { term: 'Owner', definition: `The kiln master running a firing.` },
-  { term: 'Announced', definition: `An accepted and posted firing. It's visible on Upcoming and takes requests from others.` },
+  { term: 'Announced', definition: `An accepted firing, posted in the channel and visible on Upcoming. It takes requests from others unless it was already full when accepted.` },
   { term: 'Firing profile', definition: `A kiln preset with a type, cone and rough times.` },
   { term: 'Ready to unload', definition: `The kiln is probably cool by now and ready to unload.` },
   { term: 'Blackout', definition: `A day a kiln can't be booked, due to maintenance, special events, etc.` },

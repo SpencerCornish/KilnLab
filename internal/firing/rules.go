@@ -23,7 +23,9 @@ type Window struct {
 	Status         Status
 	CloseAt        time.Time
 	ClosedManually bool
-	Announce       bool // set when a kiln master accepted it and it wasn't full (D61)
+	// Takes requests: set when a kiln master accepted it and it wasn't full
+	// (D61). Every accepted firing gets a channel card either way (D87).
+	Announce bool
 }
 
 // RequestsOpen: status ∈ {on_hold, scheduled}, announced, now < close_at and
@@ -33,7 +35,8 @@ func RequestsOpen(w Window, now time.Time) bool {
 }
 
 // AnnounceOnAccept is the announce flag a proposal gets when a kiln master
-// accepts it: a firing that's already full isn't announced (D61).
+// accepts it: a firing that's already full takes no requests (D61). It's
+// still posted to the channel, shown as full (D87).
 func AnnounceOnAccept(displayFullnessPct int) bool { return displayFullnessPct < 100 }
 
 // ReopenCloseAt is the close time to use when a kiln master reopens requests.

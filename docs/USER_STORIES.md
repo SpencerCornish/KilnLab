@@ -47,7 +47,7 @@ masters included, the same way blackout days do.
 
 | Kind | What it is | Who sees it |
 |---|---|---|
-| **Main message** | One message per firing per platform (Discord + Slack), edited in place. Posted only once a KM accepts the firing, and never for a firing that was full when accepted | Everyone in the notification channel(s) |
+| **Main message** | One message per firing per platform (Discord + Slack), edited in place. Posted once a KM accepts the firing, including one that was full when accepted (shown as full, D87) | Everyone in the notification channel(s) |
 | **Threaded reply** | A short reply under the main message (on Discord, the first reply creates the thread) | People following that thread |
 | **DM** | A direct message from the bot | The named person, on the platform of their first account |
 
@@ -133,9 +133,9 @@ Firings are booked for a **day**. "Thursday" means the kiln runs sometime on Thu
 
 1. Kim opens the firing and taps **Accept & take this firing**.
 2. The server checks Kim is a KM, moves `proposed → scheduled`, and makes Kim the owner.
-3. The firing is **announced** (the main message is posted, and it appears on `/upcoming` and
-   in the calendar) **unless it's already 100% full**. A full firing is booked publicly as
-   "Full", takes no requests, and is never posted, even if its fullness is lowered later.
+3. The firing is **announced**: the main message is posted, and it appears on `/upcoming` and
+   in the calendar. If it's already 100% full, it's booked publicly as "Full" (the card says
+   "Full: not taking requests") and takes no requests, even if its fullness is lowered later (D87).
 4. Sam gets a DM: "✅ Kim accepted your proposal … and will run it." If Kim accepts their own
    proposal, nobody is DMed.
 5. Kim could instead tap **Decline** and give a reason. The firing becomes `declined`, Sam

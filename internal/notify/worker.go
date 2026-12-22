@@ -162,9 +162,9 @@ const (
 	cardUnchanged = "Card already up to date"
 )
 
-// DetailNotAnnounced: the firing has no channel card (private proposal, or
-// full when accepted), so nothing was posted.
-const DetailNotAnnounced = "Not posted: this firing isn't announced in the channel"
+// DetailPrivate: proposals (and declined proposals) are private, so nothing
+// was posted.
+const DetailPrivate = "Not posted: proposals are private until a kiln master accepts them"
 
 // DetailCard describes a channel delivery for the admin log.
 func DetailCard(action, channel string, thread bool) string {
@@ -253,11 +253,11 @@ func (w *Worker) upsert(ctx context.Context, q *db.Queries, platform db.AuthProv
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return "", err
 	}
-	if !ShouldPost(f.Status, f.Announce, exists) {
-		// Private or full at acceptance: nothing goes to the channel, and the
-		// row is marked sent.
+	if !ShouldPost(f.Status, exists) {
+		// A private proposal: nothing goes to the channel, and the row is
+		// marked sent.
 		w.log.Debug("channel card skipped", "platform", platform, "firing", f.ID, "status", f.Status)
-		return DetailNotAnnounced, nil
+		return DetailPrivate, nil
 	}
 	if p.Repost && exists {
 		// Start over: a new card (and, on Discord, a new thread) in the

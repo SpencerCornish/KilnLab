@@ -215,7 +215,7 @@ export default function FiringPage() {
                 {!proposed
                   ? 'Become the kiln master who runs it.'
                   : fullAtAccept
-                    ? 'You run it; it’s full, so it won’t be announced.'
+                    ? 'You run it; it’s announced as full, with no requests.'
                     : 'You run it; it’s announced to everyone.'}
               </span>
             </button>

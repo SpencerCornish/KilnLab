@@ -360,14 +360,16 @@ func TestDryRunLogsWithoutTokens(t *testing.T) {
 	}
 }
 
-// Proposals and firings that were full at acceptance never reach the channel
-// (D59, D61); the rows are marked sent. Once a card exists it is always edited.
-func TestUnannouncedCardsAreSkipped(t *testing.T) {
+// Proposals never reach the channel (D59); the rows are marked sent. A firing
+// that was full when accepted is posted, shown as full (D87). Once a card
+// exists it is always edited.
+func TestPrivateProposalsAreSkipped(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	set := func(status firing.Status, announce bool) {
 		t.Helper()
-		if _, err := e.pool.Exec(ctx, `UPDATE firings SET status = $2, announce = $3 WHERE id = $1`,
+		if _, err := e.pool.Exec(ctx, `UPDATE firings SET status = $2::firing_status, announce = $3,
+			decline_reason = CASE WHEN $2::firing_status = 'declined' THEN 'no room' ELSE decline_reason END WHERE id = $1`,
 			e.firing.ID, status, announce); err != nil {
 			t.Fatal(err)
 		}
@@ -376,7 +378,7 @@ func TestUnannouncedCardsAreSkipped(t *testing.T) {
 	for _, c := range []struct {
 		status   firing.Status
 		announce bool
-	}{{firing.Proposed, false}, {firing.Scheduled, false}} {
+	}{{firing.Proposed, false}, {firing.Declined, false}} {
 		set(c.status, c.announce)
 		e.enqueue(t, &Batch{Thread: "hi"}, e.userID)
 		if n := e.run(t); n != 2 {
@@ -391,12 +393,15 @@ func TestUnannouncedCardsAreSkipped(t *testing.T) {
 		}
 	}
 
-	// Accepted and announced: the card is posted.
-	set(firing.Scheduled, true)
+	// Accepted while full: the card is posted anyway, saying it's full.
+	set(firing.Scheduled, false)
 	e.enqueue(t, &Batch{}, e.userID)
 	e.run(t)
 	equal(t, "discord post", e.discord.take(), []string{"POST /channels/D-CHAN/messages"})
 	e.slack.take()
+	if body := fmt.Sprint(e.discord.bodies[len(e.discord.bodies)-1]); !strings.Contains(body, "Full: not taking requests") {
+		t.Errorf("full card = %s", body)
+	}
 
 	// A card that exists is still edited, announced or not.
 	set(firing.Cancelled, false)
@@ -469,13 +474,13 @@ func TestDetailRecordsWhereItWent(t *testing.T) {
 		t.Errorf("failed rows = %v, %v", rows, err)
 	}
 
-	// Unannounced firings: nothing posted, and the log says why.
-	if _, err := e.pool.Exec(ctx, `DELETE FROM notification_messages; UPDATE firings SET status = 'scheduled', announce = false`); err != nil {
+	// Private proposals: nothing posted, and the log says why.
+	if _, err := e.pool.Exec(ctx, `DELETE FROM notification_messages; UPDATE firings SET status = 'proposed', announce = false`); err != nil {
 		t.Fatal(err)
 	}
 	e.enqueue(t, &Batch{}, e.userID)
 	e.run(t)
-	want(detailOf(db.OutboxKindChannelUpsert, db.AuthProviderDiscord), DetailNotAnnounced)
+	want(detailOf(db.OutboxKindChannelUpsert, db.AuthProviderDiscord), DetailPrivate)
 }
 
 // Admin resends (D85): force edits an unchanged card; repost posts a new card

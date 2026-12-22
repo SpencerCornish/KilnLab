@@ -180,7 +180,7 @@ Pending / Sent** filters it. Above the list it says which Discord and Slack chan
 | **Direct message / Channel card / Card + thread reply**, platform | What kind of message, on Discord or Slack |
 | **To / Current card** | DMs: the person's name. Pending reposts: the channel configured for the new card. Other cards: the channel ID (and Discord thread ID) where the firing's card is now; this can change after a repost |
 | **About** | The firing, linked |
-| **Result** | What actually happened, e.g. "Posted a new card in channel …", "Updated the card …, then replied in its thread", "Sent as a direct message to Discord user …", "Not posted: this firing isn't announced in the channel", or "Will try again in 2 minutes". Rows sent before this was recorded have none |
+| **Result** | What actually happened, e.g. "Posted a new card in channel …", "Updated the card …, then replied in its thread", "Sent as a direct message to Discord user …", "Not posted: proposals are private until a kiln master accepts them", or "Will try again in 2 minutes". Rows sent before this was recorded have none |
 | Text | The DM or thread reply, in full |
 | Red line `N attempts: …` | The last error and how many tries so far |
 
@@ -190,7 +190,7 @@ Pending / Sent** filters it. Above the list it says which Discord and Slack chan
 - **Update card again** / **Resend card + reply** (cards): refreshes the firing's card even if nothing changed, and posts the thread reply again if there was one.
 - **Post as new card** (cards): use this when the card went to the wrong channel, was deleted, or never showed up. It posts a fresh card in the channel set now, and future updates go there. The old message isn't deleted.
 
-A firing that was full when it was accepted is never announced, so its card isn't posted however many times you resend.
+Proposals are private until a kiln master accepts them, so resending one never posts a card. A firing that was full when accepted is posted like any other (marked "Full: not taking requests").
 
 Failed sends are retried with growing waits (30 seconds, a minute, two, … up to an hour), 8 attempts in all, then marked **failed**.
 

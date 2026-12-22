@@ -144,6 +144,9 @@ func RenderCard(in CardInput) Card {
 
 	if firing.RequestsOpen(firing.Window{Status: f.Status, CloseAt: f.RequestsCloseAt, ClosedManually: f.RequestsClosedManually, Announce: f.Announce}, in.Now) {
 		c.Lines = append(c.Lines, "Requests close "+f.RequestsCloseAt.In(loc).Format(whenLayout))
+	} else if !f.Announce && (f.Status == firing.OnHold || f.Status == firing.Scheduled) {
+		// Full when accepted (D61): posted for transparency, no requests (D87).
+		c.Lines = append(c.Lines, "Full: not taking requests")
 	} else if f.Status == firing.Proposed || f.Status == firing.OnHold || f.Status == firing.Scheduled {
 		c.Lines = append(c.Lines, "Requests closed")
 	}

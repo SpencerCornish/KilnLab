@@ -163,9 +163,9 @@ func (f *fakeDiscord) channelPosts() int {
 	return n
 }
 
-// Accepting a proposal posts the channel card, unless the firing is already
-// full (D61). A full one is booked publicly but takes no requests.
-func TestAcceptAnnouncesUnlessFull(t *testing.T) {
+// Accepting a proposal posts the channel card, full or not (D87). A firing
+// that's already full is booked publicly as full and takes no requests (D61).
+func TestAcceptAnnouncesFullFiringsWithoutRequests(t *testing.T) {
 	cfg := func(c *config.Config) { c.DiscordBotToken = "dt" }
 	e, pool := newFiringEnvPool(t, cfg)
 	ctx := context.Background()
@@ -228,16 +228,15 @@ func TestAcceptAnnouncesUnlessFull(t *testing.T) {
 		t.Fatalf("full firing = %v", d["firing"])
 	}
 	run()
-	if n := fake.channelPosts(); n != 0 {
-		t.Fatalf("a full firing posted %d channel cards", n)
+	if n := fake.channelPosts(); n != 1 {
+		t.Fatalf("a full firing posted %d channel cards, want 1", n)
 	}
 	assertAllSent()
 
-	// Lowering fullness later doesn't announce it: the flag is set once.
-	kim.mustDo("PUT", fullBase+"/fullness-override", map[string]any{"override_pct": 50}, http.StatusOK)
-	run()
-	if n := fake.channelPosts(); n != 0 {
-		t.Fatalf("a never-announced firing posted %d channel cards", n)
+	// Lowering fullness later doesn't open requests: the flag is set once.
+	d = kim.mustDo("PUT", fullBase+"/fullness-override", map[string]any{"override_pct": 50}, http.StatusOK)
+	if jget(d, "firing", "requests_open") != false {
+		t.Fatalf("full-at-acceptance firing opened requests: %v", d["firing"])
 	}
 
 	// Booked on /upcoming as full, with requests closed.

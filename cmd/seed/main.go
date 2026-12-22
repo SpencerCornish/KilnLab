@@ -122,7 +122,7 @@ var firings = []seedFiring{
 		proposer: "Carol", profile: "Cone 10 Glaze — slow", in: 3 * 24 * time.Hour, share: 25, desc: "Two large platters",
 		status: firing.Declined, owner: "Kim", decline: "The cone 10 shelves are out for repair until next month",
 	},
-	// Full when accepted: booked on /upcoming as "Full", never announced, no requests.
+	// Full when accepted: booked on /upcoming as "Full", posted as full (D87), no requests.
 	{
 		proposer: "Sam", profile: "Cone 06 Bisque — fast", in: 14 * 24 * time.Hour, share: 100, desc: "A whole load of class greenware",
 		status: firing.Scheduled, owner: "Kim",
@@ -321,13 +321,13 @@ func seedOne(ctx context.Context, q *db.Queries, ids map[string]int64, profiles 
 	scheduled := firing.Scheduled
 	note := fmt.Sprintf("%s accepted and took this firing", sf.owner)
 	if !announce {
-		note += " (full, so it wasn't announced)"
+		note += " (full, so it won't take requests)"
 	}
 	if err := event(sf.owner, firing.EventClaimed, &proposed, &scheduled, note, at); err != nil {
 		return err
 	}
 	if !announce && len(sf.requests) > 0 {
-		return fmt.Errorf("a firing that wasn't announced can't have requests")
+		return fmt.Errorf("a firing that was full when accepted can't have requests")
 	}
 
 	for i, r := range sf.requests {

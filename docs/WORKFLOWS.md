@@ -400,7 +400,7 @@ Other events:
 | Event | Main message | Thread | DMs |
 |---|---|---|---|
 | Declined (by a KM or at day end) | — | — | Proposer, with the reason |
-| Accepted while full | not posted (ever) | — | Proposer ("it won't be announced") |
+| Accepted while full | Posted, "Full: not taking requests" (D87) | — | Proposer ("announced as full, won't take requests") |
 | Dropped | Edited ("Needs a kiln master") | — | All KMs except the actor |
 | Joined by a matching proposal (M5c) | Edited | 🔥 Back on for <day> | Owner (or all KMs) + existing participants |
 | Auto-completed | Edited ("Completed (assumed unloaded)") | — | — |

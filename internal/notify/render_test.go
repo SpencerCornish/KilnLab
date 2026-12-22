@@ -46,6 +46,23 @@ func TestRenderScheduled(t *testing.T) {
 	}
 }
 
+// Full when accepted (D61): still posted, but it says it takes no requests (D87).
+func TestRenderFullAtAcceptance(t *testing.T) {
+	f := sampleFiring()
+	f.Announce = false
+	f.ProposerSharePct = 100
+	c := render(f, 0, firing.Fullness{Display: 100, RoomLeft: 0}, f.RequestsCloseAt.Add(-48*time.Hour))
+	want := []string{
+		"Status: Scheduled · ~100% full · room for ~0%",
+		"Proposed by Cody · 1 participant",
+		"Run by Kim",
+		"Full: not taking requests",
+	}
+	if strings.Join(c.Lines, "\n") != strings.Join(want, "\n") {
+		t.Errorf("lines =\n%s\nwant\n%s", strings.Join(c.Lines, "\n"), strings.Join(want, "\n"))
+	}
+}
+
 func TestRenderVariants(t *testing.T) {
 	f := sampleFiring()
 	now := f.RequestsCloseAt.Add(12 * time.Hour)

@@ -146,11 +146,12 @@ func AlertProposed(f db.Firing, loc *time.Location, proposer string, url string)
 }
 
 // DMProposalAccepted tells the proposer a kiln master accepted their proposal
-// and will run it. A firing that was already full isn't announced (D61).
+// and will run it. A firing that was already full is posted as full and takes
+// no requests (D61, D87).
 func DMProposalAccepted(f db.Firing, loc *time.Location, kmName string, announced bool, url string) string {
 	next := "It's been announced, so others can now request space."
 	if !announced {
-		next = "It's already full, so it won't be announced."
+		next = "It's already full, so it's been announced as full and won't take requests."
 	}
 	return fmt.Sprintf("✅ %s accepted your proposal %s and will run it. %s\n%s", kmName, Describe(f, loc), next, url)
 }

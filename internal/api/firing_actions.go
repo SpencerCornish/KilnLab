@@ -380,8 +380,9 @@ func (s *Server) handleClaim(w http.ResponseWriter, r *http.Request) {
 			return nil, err
 		}
 		note := fmt.Sprintf("%s took this firing", u.DisplayName)
-		// Taking a proposal accepts it (D59). It's announced unless it's
-		// already full (D61); the flag is never recomputed.
+		// Taking a proposal accepts it (D59) and posts it to the channel. It
+		// takes requests unless it's already full (D61, D87); the flag is
+		// never recomputed.
 		announce := false
 		if f.Status == firing.Proposed {
 			approved, err := q.ApprovedShares(ctx, f.ID)
@@ -391,7 +392,7 @@ func (s *Server) handleClaim(w http.ResponseWriter, r *http.Request) {
 			announce = firing.AnnounceOnAccept(firing.ComputeFullness(f.ProposerSharePct, approved, f.FullnessOverridePct).Display)
 			note = fmt.Sprintf("%s accepted and took this firing", u.DisplayName)
 			if !announce {
-				note += " (full, so it wasn't announced)"
+				note += " (full, so it won't take requests)"
 			}
 		}
 		var updated db.Firing
@@ -747,7 +748,7 @@ func (s *Server) handleRequestsWindow(w http.ResponseWriter, r *http.Request) {
 		case f.Status == firing.Proposed:
 			warnings = append(warnings, "Requests open once a kiln master accepts this firing.")
 		case !f.Announce && (f.Status == firing.Scheduled || f.Status == firing.OnHold):
-			warnings = append(warnings, "This firing was full when it was accepted, so it wasn't announced and doesn't take requests.")
+			warnings = append(warnings, "This firing was full when it was accepted, so it doesn't take requests.")
 		default:
 			warnings = append(warnings, fmt.Sprintf("Requests still can't be made while the firing is %s.", firing.Label(f.Status)))
 		}

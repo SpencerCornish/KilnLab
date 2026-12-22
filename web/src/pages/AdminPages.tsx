@@ -285,8 +285,8 @@ function NotificationItem({
       )}
       {notAnnounced && (
         <p className="kc-caption kc-caption--body">
-          Cards are only posted for announced firings: accepted, and not already full when accepted. Resending won’t
-          change that.
+          Proposals are private until a kiln master accepts them, so they don’t get a card. Resending won’t change
+          that.
         </p>
       )}
       {o.status !== 'pending' && (
