@@ -144,6 +144,8 @@ export interface FiringPerms {
   cancel: boolean
   /** Kiln masters can decline a proposal with a reason. */
   decline: boolean
+  /** Work someone in, already approved (kiln masters, accepted until unloaded). */
+  add_people: boolean
   next_steps: FiringStatus[]
   blocked_reason: string
   backdate: boolean
@@ -324,14 +326,48 @@ export interface OutboxItem {
   last_error: string | null
   next_attempt_at: string
   created_at: string
-  payload: { firing_id?: number; user_id?: number; thread?: string; text?: string }
+  payload: {
+    firing_id?: number
+    user_id?: number
+    thread?: string
+    text?: string
+    /** Set on admin resends: the row this is a copy of. */
+    resend_of?: number
+    /** Admin resend of a card as a brand-new card. */
+    repost?: boolean
+  }
+  /** What the worker did: where it went, or why nothing was sent. Null until sent (and for older rows). */
+  detail: string | null
+  firing_title: string | null
+  /** DMs: who it was for. */
+  recipient_name: string | null
+  /** Channel cards: where the firing's card lives once posted. */
+  card_channel_id: string | null
+  card_thread_id: string | null
 }
 
 export interface NotificationLog {
   dry_run: boolean
   discord: boolean
   slack: boolean
+  /** Where new channel cards go right now ('' when not set). */
+  channels: { discord: string; slack: string }
   items: OutboxItem[]
+}
+
+/** Someone who has signed in, for the kiln master's "Add someone" picker. */
+export interface Person {
+  id: number
+  name: string
+  avatar_url: string | null
+  community: 'artlab' | 'bms'
+}
+
+export interface AddParticipantInput {
+  user_id: number
+  share_pct: number
+  /** Blank → "Added by <you>". */
+  description: string
 }
 
 // ── Public page (§9A) ───────────────────────────────────────────────────────

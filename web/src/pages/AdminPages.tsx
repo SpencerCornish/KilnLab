@@ -3,7 +3,7 @@ import { checklist, checklistHeading } from '../copy/admin'
 import { readiness } from '../lib/readiness'
 import { Link, Navigate } from 'react-router'
 import { Alert } from '../components/firing'
-import { getNotificationLog, getSettings, listUsers, signOutUser, updateUser } from '../lib/api'
+import { getNotificationLog, getSettings, listUsers, resendNotification, signOutUser, updateUser } from '../lib/api'
 import { PageSpinner, useSession } from '../lib/session'
 import { relative } from '../lib/time'
 import type { AdminUser, OutboxItem } from '../lib/types'
@@ -100,13 +100,49 @@ const OUTBOX_STATUS: Record<OutboxItem['status'], string> = {
   failed: 'kc-tag--stop',
 }
 
+const PLATFORM: Record<OutboxItem['platform'], string> = { discord: 'Discord', slack: 'Slack' }
+
+const FILTERS: { label: string; status?: OutboxItem['status'] }[] = [
+  { label: 'All' },
+  { label: 'Failed', status: 'failed' },
+  { label: 'Pending', status: 'pending' },
+  { label: 'Sent', status: 'sent' },
+]
+
 function NotificationLogSection() {
-  const { data, error, reload } = useLoad(getNotificationLog, [])
+  const [filter, setFilter] = useState<OutboxItem['status'] | undefined>()
+  const { data, error, reload } = useLoad(() => getNotificationLog(filter), [filter])
+  const [busy, setBusy] = useState<number | null>(null)
+  const [notice, setNotice] = useState<{ kind: 'info' | 'error'; text: string } | null>(null)
   if (error) return <Alert kind="error">{error}</Alert>
   if (!data) return <PageSpinner />
   const mode = data.dry_run
     ? 'Dry run: messages are logged, not sent.'
     : [data.discord ? 'Discord on' : 'Discord off (no bot token)', data.slack ? 'Slack on' : 'Slack off (no bot token)'].join(' · ')
+  const channel = (p: OutboxItem['platform']) => data.channels[p] || 'not set'
+
+  async function resend(o: OutboxItem, repost: boolean) {
+    if (
+      repost &&
+      !window.confirm(
+        `Post a new card for this firing in ${PLATFORM[o.platform]} channel ${channel(o.platform)}? ` +
+          'The old card (if any) stays where it is, and future updates go to the new one.',
+      )
+    )
+      return
+    setBusy(o.id)
+    setNotice(null)
+    try {
+      const res = await resendNotification(o.id, repost)
+      setNotice({ kind: 'info', text: `Queued as #${res.id}. Tap Refresh in a few seconds to see how it went.` })
+      await reload()
+    } catch (e) {
+      setNotice({ kind: 'error', text: e instanceof Error ? e.message : String(e) })
+    } finally {
+      setBusy(null)
+    }
+  }
+
   return (
     <section className="space-y-3">
       <div className="flex items-center justify-between gap-3">
@@ -116,31 +152,152 @@ function NotificationLogSection() {
         </button>
       </div>
       <p className="kc-caption kc-caption--body">{mode}</p>
-      {data.items.length === 0 && <p className="kc-caption kc-caption--body">Nothing sent yet.</p>}
+      <p className="kc-caption kc-caption--body">
+        New firing cards go to Discord channel {channel('discord')} and Slack channel {channel('slack')}. Direct messages
+        go to each person on the platform they signed in with.
+      </p>
+      <div className="kc-keys" role="group" aria-label="Show">
+        {FILTERS.map((f) => (
+          <button
+            key={f.label}
+            type="button"
+            aria-pressed={filter === f.status}
+            onClick={() => setFilter(f.status)}
+            className="kc-key kc-key--sm"
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+      {notice && <Alert kind={notice.kind}>{notice.text}</Alert>}
+      {data.items.length === 0 && (
+        <p className="kc-caption kc-caption--body">{filter ? `No ${filter} notifications.` : 'Nothing sent yet.'}</p>
+      )}
       <ul className="space-y-2">
         {data.items.map((o) => (
-          <li key={o.id} className="kc-plate kc-plate--pad space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={`kc-tag ${OUTBOX_STATUS[o.status]}`}>{o.status}</span>
-              <span className="kc-label capitalize">{o.platform}</span>
-              <span className="kc-data kc-muted">
-                {o.kind === 'dm' ? 'DM' : 'channel message'}
-                {o.payload.firing_id ? ` · firing #${o.payload.firing_id}` : ''}
-              </span>
-              <span className="kc-data kc-muted ml-auto">{relative(o.created_at)}</span>
-            </div>
-            {(o.payload.text || o.payload.thread) && (
-              <p className="line-clamp-2 kc-caption kc-caption--body">{o.payload.text ?? `Thread: ${o.payload.thread}`}</p>
-            )}
-            {o.last_error && (
-              <p className="kc-warning">
-                {o.attempts} attempt{o.attempts === 1 ? '' : 's'}: {o.last_error}
-              </p>
-            )}
-          </li>
+          <NotificationItem
+            key={o.id}
+            o={o}
+            configuredChannel={data.channels[o.platform]}
+            busy={busy === o.id}
+            onResend={(repost) => void resend(o, repost)}
+          />
         ))}
       </ul>
     </section>
+  )
+}
+
+/** One outbox row: what it was, who or where it went to, what it was about, and what happened. */
+function NotificationItem({
+  o,
+  configuredChannel,
+  busy,
+  onResend,
+}: {
+  o: OutboxItem
+  configuredChannel: string
+  busy: boolean
+  onResend: (repost: boolean) => void
+}) {
+  const dm = o.kind === 'dm'
+  const what = dm
+    ? 'Direct message'
+    : o.payload.repost
+      ? 'New card (repost)'
+      : o.payload.thread
+        ? 'Card + thread reply'
+        : 'Channel card'
+  const notAnnounced = !dm && o.status === 'sent' && !!o.detail?.startsWith('Not posted')
+  // The query returns the firing's current card, not this row's historical
+  // destination. A pending repost instead targets the channel configured now.
+  const pendingRepost = !dm && o.status === 'pending' && !!o.payload.repost
+  const cardChannel = pendingRepost ? configuredChannel : (o.card_channel_id ?? configuredChannel)
+  const destination = dm
+    ? (o.recipient_name ?? (o.payload.user_id ? `user #${o.payload.user_id}` : 'unknown'))
+    : `${PLATFORM[o.platform]} channel ${cardChannel || '(not set)'}` +
+      (!pendingRepost && o.payload.thread && o.card_thread_id && o.platform === 'discord'
+        ? `, thread ${o.card_thread_id}`
+        : '')
+  const message = dm ? o.payload.text : o.payload.thread
+  const outcome =
+    o.status === 'pending'
+      ? o.attempts > 0
+        ? `Will try again ${relative(o.next_attempt_at)}`
+        : 'Waiting to send'
+      : o.status === 'failed'
+        ? 'Gave up'
+        : o.detail
+  return (
+    <li className="kc-plate kc-plate--pad space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={`kc-tag ${OUTBOX_STATUS[o.status]}`}>{o.status}</span>
+        <span className="kc-label">{what}</span>
+        <span className="kc-caption">
+          {PLATFORM[o.platform]} · #{o.id}
+          {o.payload.resend_of && ` · resend of #${o.payload.resend_of}`}
+        </span>
+        <span className="kc-caption ml-auto" title={new Date(o.created_at).toLocaleString()}>
+          {relative(o.created_at)}
+        </span>
+      </div>
+      <dl className="kc-caption kc-caption--body grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+        <dt className="kc-muted">{dm || pendingRepost ? 'To' : 'Current card'}</dt>
+        <dd className="min-w-0 break-words text-[var(--ink)]">{destination}</dd>
+        {o.payload.firing_id && (
+          <>
+            <dt className="kc-muted">About</dt>
+            <dd className="min-w-0 break-words">
+              <Link to={`/firings/${o.payload.firing_id}`} className="underline">
+                {o.firing_title ?? `Firing #${o.payload.firing_id}`}
+              </Link>
+            </dd>
+          </>
+        )}
+        {outcome && (
+          <>
+            <dt className="kc-muted">Result</dt>
+            <dd className="min-w-0 break-words">{outcome}</dd>
+          </>
+        )}
+      </dl>
+      {message ? (
+        <p className="kc-caption kc-caption--body whitespace-pre-wrap break-words border-l-2 border-[var(--rule)] pl-3">
+          {message}
+        </p>
+      ) : (
+        !dm && (
+          <p className="kc-caption kc-caption--body">
+            {o.payload.repost
+              ? 'Posts a fresh card for the firing in the channel set now.'
+              : 'Refreshes the firing’s card with its latest details.'}
+          </p>
+        )
+      )}
+      {o.last_error && (
+        <p className="kc-warning break-words">
+          {o.attempts} attempt{o.attempts === 1 ? '' : 's'}: {o.last_error}
+        </p>
+      )}
+      {notAnnounced && (
+        <p className="kc-caption kc-caption--body">
+          Cards are only posted for announced firings: accepted, and not already full when accepted. Resending won’t
+          change that.
+        </p>
+      )}
+      {o.status !== 'pending' && (
+        <div className="kc-keys">
+          <button type="button" disabled={busy} onClick={() => onResend(false)} className="kc-key kc-key--sm">
+            {dm ? 'Send again' : o.payload.thread ? 'Resend card + reply' : 'Update card again'}
+          </button>
+          {!dm && (
+            <button type="button" disabled={busy} onClick={() => onResend(true)} className="kc-key kc-key--sm">
+              Post as new card
+            </button>
+          )}
+        </div>
+      )}
+    </li>
   )
 }
 

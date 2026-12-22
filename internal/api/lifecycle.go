@@ -389,15 +389,38 @@ type outboxDTO struct {
 	NextAttemptAt time.Time       `json:"next_attempt_at"`
 	CreatedAt     time.Time       `json:"created_at"`
 	Payload       json.RawMessage `json:"payload"`
+	// What the worker did: where it went, or why nothing was sent. Null until
+	// sent, and for rows sent before this was recorded.
+	Detail        *string `json:"detail"`
+	FiringTitle   *string `json:"firing_title"`
+	RecipientName *string `json:"recipient_name"` // DMs
+	// The channel and thread holding the firing's card, once it's been posted.
+	CardChannelID *string `json:"card_channel_id"`
+	CardThreadID  *string `json:"card_thread_id"`
 }
 
-// handleListOutbox shows recent notifications so admins can spot failures.
+// handleListOutbox shows recent notifications so admins can see who was told
+// what, where, and spot failures. ?status=pending|sent|failed filters.
 func (s *Server) handleListOutbox(w http.ResponseWriter, r *http.Request) {
 	if !userFromContext(r.Context()).Roles.CanEditSettings() {
 		s.fail(w, r, forbidden("only admins can see the notification log"))
 		return
 	}
-	rows, err := s.queries.ListOutbox(r.Context(), 100)
+	var status *db.OutboxStatus
+	if v := r.URL.Query().Get("status"); v != "" {
+		st := db.OutboxStatus(v)
+		if !st.Valid() {
+			s.fail(w, r, badRequest("status must be pending, sent or failed"))
+			return
+		}
+		status = &st
+	}
+	rows, err := s.queries.ListOutboxLog(r.Context(), db.ListOutboxLogParams{Status: status, MaxRows: 100})
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	settings, err := s.queries.GetSettings(r.Context())
 	if err != nil {
 		s.fail(w, r, err)
 		return
@@ -405,10 +428,82 @@ func (s *Server) handleListOutbox(w http.ResponseWriter, r *http.Request) {
 	out := make([]outboxDTO, 0, len(rows))
 	for _, o := range rows {
 		out = append(out, outboxDTO{ID: o.ID, Kind: o.Kind, Platform: o.Platform, Status: o.Status, Attempts: o.Attempts,
-			LastError: o.LastError, NextAttemptAt: o.NextAttemptAt, CreatedAt: o.CreatedAt, Payload: o.Payload})
+			LastError: o.LastError, NextAttemptAt: o.NextAttemptAt, CreatedAt: o.CreatedAt, Payload: o.Payload,
+			Detail: o.Detail, FiringTitle: o.FiringTitle, RecipientName: o.RecipientName,
+			CardChannelID: o.CardChannelID, CardThreadID: o.CardThreadID})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"dry_run": s.notifyCfg.DryRun, "discord": s.notifyCfg.DiscordBotToken != "", "slack": s.notifyCfg.SlackBotToken != "",
+		// Where new channel cards go right now (studio settings, else the env fallback).
+		"channels": map[string]string{
+			"discord": s.notifyCfg.Channel(settings, db.AuthProviderDiscord),
+			"slack":   s.notifyCfg.Channel(settings, db.AuthProviderSlack),
+		},
 		"items": out,
 	})
+}
+
+type resendInput struct {
+	// Channel cards only: post a brand-new card in the channel configured now
+	// instead of updating the existing one.
+	Repost bool `json:"repost"`
+}
+
+// handleResendOutbox queues a copy of a sent or failed notification (D85). A
+// DM is sent again as it was. A channel card is refreshed even if nothing
+// changed, with its thread reply (if any) posted again; with repost, the old
+// card is forgotten and a new one is posted. Payloads carry resend_of so the
+// log can show where a row came from.
+func (s *Server) handleResendOutbox(w http.ResponseWriter, r *http.Request) {
+	if !userFromContext(r.Context()).Roles.CanEditSettings() {
+		s.fail(w, r, forbidden("only admins can resend notifications"))
+		return
+	}
+	id, err := idParam(r, "id")
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	var in resendInput
+	if !s.readOptionalJSON(w, r, &in) {
+		return
+	}
+	row, err := s.queries.GetOutbox(r.Context(), id)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if row.Status == db.OutboxStatusPending {
+		s.fail(w, r, conflict("this notification is still queued; it will be sent shortly"))
+		return
+	}
+	if in.Repost && row.Kind != db.OutboxKindChannelUpsert {
+		s.fail(w, r, badRequest("only channel cards can be posted as a new card"))
+		return
+	}
+	var payload map[string]any
+	if err := json.Unmarshal(row.Payload, &payload); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	payload["resend_of"] = row.ID
+	delete(payload, "repost")
+	if row.Kind == db.OutboxKindChannelUpsert {
+		payload["force"] = true
+		if in.Repost {
+			payload["repost"] = true
+		}
+	}
+	raw, _ := json.Marshal(payload)
+	created, err := s.queries.EnqueueOutboxReturning(r.Context(), db.EnqueueOutboxReturningParams{
+		Kind: row.Kind, Platform: row.Platform, Payload: raw,
+	})
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.logger.Info("notification resent by admin", "from", row.ID, "new", created.ID,
+		"by", userFromContext(r.Context()).ID, "repost", in.Repost)
+	s.notifier.Kick()
+	writeJSON(w, http.StatusCreated, map[string]any{"id": created.ID})
 }

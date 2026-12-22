@@ -171,15 +171,26 @@ Before you print:
 Every message the app sends (channel cards, thread replies, DMs) is queued first. A failed send never undoes the change that caused
 it, so a member sees "Approved" even if the DM didn't land. The outbox is where you find out why.
 
-Open **`/admin`**; the Notifications list is at the bottom (newest first). **Refresh** reloads it. Each row shows:
+Open **`/admin`**; the Notifications list is at the bottom (newest first). **Refresh** reloads it, and **All / Failed /
+Pending / Sent** filters it. Above the list it says which Discord and Slack channels new firing cards go to. Each row shows:
 
 | Part | Meaning |
 |---|---|
 | Tag **pending / sent / failed** | Waiting or retrying · delivered · gave up |
-| Platform | Discord or Slack |
-| DM or channel message, `firing #N` | What and which firing |
-| Text | The message, or the thread reply |
+| **Direct message / Channel card / Card + thread reply**, platform | What kind of message, on Discord or Slack |
+| **To / Current card** | DMs: the person's name. Pending reposts: the channel configured for the new card. Other cards: the channel ID (and Discord thread ID) where the firing's card is now; this can change after a repost |
+| **About** | The firing, linked |
+| **Result** | What actually happened, e.g. "Posted a new card in channel …", "Updated the card …, then replied in its thread", "Sent as a direct message to Discord user …", "Not posted: this firing isn't announced in the channel", or "Will try again in 2 minutes". Rows sent before this was recorded have none |
+| Text | The DM or thread reply, in full |
 | Red line `N attempts: …` | The last error and how many tries so far |
+
+**Resending.** Every sent or failed row has buttons to queue a copy (it shows up as "resend of #N"):
+
+- **Send again** (DMs): the same message to the same person.
+- **Update card again** / **Resend card + reply** (cards): refreshes the firing's card even if nothing changed, and posts the thread reply again if there was one.
+- **Post as new card** (cards): use this when the card went to the wrong channel, was deleted, or never showed up. It posts a fresh card in the channel set now, and future updates go there. The old message isn't deleted.
+
+A firing that was full when it was accepted is never announced, so its card isn't posted however many times you resend.
 
 Failed sends are retried with growing waits (30 seconds, a minute, two, … up to an hour), 8 attempts in all, then marked **failed**.
 

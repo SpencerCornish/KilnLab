@@ -155,6 +155,22 @@ func Reschedule(s State, a Actor) error {
 	return nil
 }
 
+// addable: a kiln master can work someone in from acceptance until the kiln
+// is unloaded (D83). Proposals are private, so nobody is added to one.
+var addable = []Status{Scheduled, OnHold, Firing, Cooling}
+
+// AddParticipant: a kiln master adds someone's work directly, already
+// approved, ignoring the requests window (D83). The status doesn't change.
+func AddParticipant(s State, a Actor) error {
+	if err := requireManager(a); err != nil {
+		return err
+	}
+	if !slices.Contains(addable, s.Status) {
+		return invalid(s.Status, "add someone to")
+	}
+	return nil
+}
+
 // CanDecideRequests reports whether approve/decline is possible in this status.
 func CanDecideRequests(s Status) bool { return slices.Contains(decidable, s) }
 

@@ -10,6 +10,44 @@ import (
 	"time"
 )
 
+const listPeople = `-- name: ListPeople :many
+SELECT id, display_name, avatar_url, community FROM users
+ORDER BY lower(display_name), id
+`
+
+type ListPeopleRow struct {
+	ID          int64     `json:"id"`
+	DisplayName string    `json:"display_name"`
+	AvatarUrl   *string   `json:"avatar_url"`
+	Community   Community `json:"community"`
+}
+
+// Everyone who has signed in, for a kiln master adding someone to a firing.
+func (q *Queries) ListPeople(ctx context.Context) ([]ListPeopleRow, error) {
+	rows, err := q.db.Query(ctx, listPeople)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPeopleRow
+	for rows.Next() {
+		var i ListPeopleRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DisplayName,
+			&i.AvatarUrl,
+			&i.Community,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUsers = `-- name: ListUsers :many
 SELECT u.id, u.display_name, u.avatar_url, u.community, u.is_admin, u.created_at, u.last_login_at,
        EXISTS (SELECT 1 FROM accounts a WHERE a.user_id = u.id AND a.is_kiln_master) AS is_kiln_master,

@@ -12,7 +12,7 @@ import (
 )
 
 const claimDueOutbox = `-- name: ClaimDueOutbox :one
-SELECT id, kind, platform, payload, status, attempts, last_error, next_attempt_at, created_at FROM notification_outbox
+SELECT id, kind, platform, payload, status, attempts, last_error, next_attempt_at, created_at, detail FROM notification_outbox
 WHERE status = 'pending' AND next_attempt_at <= $1
 ORDER BY next_attempt_at, id
 LIMIT 1
@@ -33,6 +33,7 @@ func (q *Queries) ClaimDueOutbox(ctx context.Context, now time.Time) (Notificati
 		&i.LastError,
 		&i.NextAttemptAt,
 		&i.CreatedAt,
+		&i.Detail,
 	)
 	return i, err
 }
@@ -52,6 +53,36 @@ type EnqueueOutboxParams struct {
 func (q *Queries) EnqueueOutbox(ctx context.Context, arg EnqueueOutboxParams) error {
 	_, err := q.db.Exec(ctx, enqueueOutbox, arg.Kind, arg.Platform, arg.Payload)
 	return err
+}
+
+const enqueueOutboxReturning = `-- name: EnqueueOutboxReturning :one
+INSERT INTO notification_outbox (kind, platform, payload) VALUES ($1, $2, $3)
+RETURNING id, kind, platform, payload, status, attempts, last_error, next_attempt_at, created_at, detail
+`
+
+type EnqueueOutboxReturningParams struct {
+	Kind     OutboxKind      `json:"kind"`
+	Platform AuthProvider    `json:"platform"`
+	Payload  json.RawMessage `json:"payload"`
+}
+
+// An admin resend: a fresh row, returned so the log can point at it.
+func (q *Queries) EnqueueOutboxReturning(ctx context.Context, arg EnqueueOutboxReturningParams) (NotificationOutbox, error) {
+	row := q.db.QueryRow(ctx, enqueueOutboxReturning, arg.Kind, arg.Platform, arg.Payload)
+	var i NotificationOutbox
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Platform,
+		&i.Payload,
+		&i.Status,
+		&i.Attempts,
+		&i.LastError,
+		&i.NextAttemptAt,
+		&i.CreatedAt,
+		&i.Detail,
+	)
+	return i, err
 }
 
 const getNotificationMessage = `-- name: GetNotificationMessage :one
@@ -77,6 +108,28 @@ func (q *Queries) GetNotificationMessage(ctx context.Context, arg GetNotificatio
 		&i.ThreadID,
 		&i.LastRenderedHash,
 		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const getOutbox = `-- name: GetOutbox :one
+SELECT id, kind, platform, payload, status, attempts, last_error, next_attempt_at, created_at, detail FROM notification_outbox WHERE id = $1
+`
+
+func (q *Queries) GetOutbox(ctx context.Context, id int64) (NotificationOutbox, error) {
+	row := q.db.QueryRow(ctx, getOutbox, id)
+	var i NotificationOutbox
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.Platform,
+		&i.Payload,
+		&i.Status,
+		&i.Attempts,
+		&i.LastError,
+		&i.NextAttemptAt,
+		&i.CreatedAt,
+		&i.Detail,
 	)
 	return i, err
 }
@@ -137,7 +190,7 @@ func (q *Queries) ListKilnMasterIDs(ctx context.Context) ([]int64, error) {
 }
 
 const listOutbox = `-- name: ListOutbox :many
-SELECT id, kind, platform, payload, status, attempts, last_error, next_attempt_at, created_at FROM notification_outbox ORDER BY id DESC LIMIT $1
+SELECT id, kind, platform, payload, status, attempts, last_error, next_attempt_at, created_at, detail FROM notification_outbox ORDER BY id DESC LIMIT $1
 `
 
 func (q *Queries) ListOutbox(ctx context.Context, maxRows int32) ([]NotificationOutbox, error) {
@@ -159,6 +212,82 @@ func (q *Queries) ListOutbox(ctx context.Context, maxRows int32) ([]Notification
 			&i.LastError,
 			&i.NextAttemptAt,
 			&i.CreatedAt,
+			&i.Detail,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listOutboxLog = `-- name: ListOutboxLog :many
+SELECT o.id, o.kind, o.platform, o.payload, o.status, o.attempts, o.last_error, o.next_attempt_at, o.created_at, o.detail,
+       f.title          AS firing_title,
+       u.display_name   AS recipient_name,
+       m.channel_id     AS card_channel_id,
+       m.thread_id      AS card_thread_id
+FROM notification_outbox o
+LEFT JOIN firings f ON f.id = (o.payload ->> 'firing_id')::bigint
+LEFT JOIN users u ON o.kind = 'dm' AND u.id = (o.payload ->> 'user_id')::bigint
+LEFT JOIN notification_messages m
+       ON o.kind = 'channel_upsert' AND m.firing_id = f.id AND m.platform = o.platform
+WHERE ($1::outbox_status IS NULL OR o.status = $1::outbox_status)
+ORDER BY o.id DESC
+LIMIT $2
+`
+
+type ListOutboxLogParams struct {
+	Status  *OutboxStatus `json:"status"`
+	MaxRows int32         `json:"max_rows"`
+}
+
+type ListOutboxLogRow struct {
+	ID            int64           `json:"id"`
+	Kind          OutboxKind      `json:"kind"`
+	Platform      AuthProvider    `json:"platform"`
+	Payload       json.RawMessage `json:"payload"`
+	Status        OutboxStatus    `json:"status"`
+	Attempts      int32           `json:"attempts"`
+	LastError     *string         `json:"last_error"`
+	NextAttemptAt time.Time       `json:"next_attempt_at"`
+	CreatedAt     time.Time       `json:"created_at"`
+	Detail        *string         `json:"detail"`
+	FiringTitle   *string         `json:"firing_title"`
+	RecipientName *string         `json:"recipient_name"`
+	CardChannelID *string         `json:"card_channel_id"`
+	CardThreadID  *string         `json:"card_thread_id"`
+}
+
+// The admin notification log: each row with the firing it's about, the DM
+// recipient's name, and the channel/thread the firing's card lives in.
+func (q *Queries) ListOutboxLog(ctx context.Context, arg ListOutboxLogParams) ([]ListOutboxLogRow, error) {
+	rows, err := q.db.Query(ctx, listOutboxLog, arg.Status, arg.MaxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListOutboxLogRow
+	for rows.Next() {
+		var i ListOutboxLogRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Platform,
+			&i.Payload,
+			&i.Status,
+			&i.Attempts,
+			&i.LastError,
+			&i.NextAttemptAt,
+			&i.CreatedAt,
+			&i.Detail,
+			&i.FiringTitle,
+			&i.RecipientName,
+			&i.CardChannelID,
+			&i.CardThreadID,
 		); err != nil {
 			return nil, err
 		}
@@ -238,11 +367,19 @@ func (q *Queries) MarkOutboxRetry(ctx context.Context, arg MarkOutboxRetryParams
 }
 
 const markOutboxSent = `-- name: MarkOutboxSent :exec
-UPDATE notification_outbox SET status = 'sent', attempts = attempts + 1, last_error = NULL WHERE id = $1
+UPDATE notification_outbox
+SET status = 'sent', attempts = attempts + 1, last_error = NULL, detail = $1
+WHERE id = $2
 `
 
-func (q *Queries) MarkOutboxSent(ctx context.Context, id int64) error {
-	_, err := q.db.Exec(ctx, markOutboxSent, id)
+type MarkOutboxSentParams struct {
+	Detail *string `json:"detail"`
+	ID     int64   `json:"id"`
+}
+
+// detail says what was actually done (where it went, or why nothing was sent).
+func (q *Queries) MarkOutboxSent(ctx context.Context, arg MarkOutboxSentParams) error {
+	_, err := q.db.Exec(ctx, markOutboxSent, arg.Detail, arg.ID)
 	return err
 }
 

@@ -357,6 +357,7 @@ type firingPermsDTO struct {
 	Reschedule    bool `json:"reschedule"`
 	Cancel        bool `json:"cancel"`
 	Decline       bool `json:"decline"`
+	AddPeople     bool `json:"add_people"` // work someone in, already approved (D83)
 
 	// Lifecycle.
 	NextSteps         []db.FiringStatus `json:"next_steps"`     // buttons to offer, in order
@@ -474,6 +475,7 @@ func (s *Server) firingDetail(ctx context.Context, q *db.Queries, id int64, u *c
 		Reschedule:    firing.Reschedule(st, actor) == nil,
 		Cancel:        ok(firing.Cancel(st, actor)),
 		Decline:       ok(firing.Decline(st, actor)),
+		AddPeople:     firing.AddParticipant(st, actor) == nil,
 
 		NextSteps:         firing.NextSteps(st, actor),
 		BlockedReason:     firing.BlockedReason(st, actor),
