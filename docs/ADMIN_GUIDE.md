@@ -178,7 +178,7 @@ Pending / Sent** filters it. Above the list it says which Discord and Slack chan
 |---|---|
 | Tag **pending / sent / failed** | Waiting or retrying · delivered · gave up |
 | **Direct message / Channel card / Card + thread reply**, platform | What kind of message, on Discord or Slack |
-| **To** | DMs: the person's name. Cards: the channel ID (and Discord thread ID) the firing's card is in |
+| **To / Current card** | DMs: the person's name. Pending reposts: the channel configured for the new card. Other cards: the channel ID (and Discord thread ID) where the firing's card is now; this can change after a repost |
 | **About** | The firing, linked |
 | **Result** | What actually happened, e.g. "Posted a new card in channel …", "Updated the card …, then replied in its thread", "Sent as a direct message to Discord user …", "Not posted: this firing isn't announced in the channel", or "Will try again in 2 minutes". Rows sent before this was recorded have none |
 | Text | The DM or thread reply, in full |

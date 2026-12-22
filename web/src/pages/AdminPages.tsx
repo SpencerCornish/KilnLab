@@ -209,10 +209,16 @@ function NotificationItem({
         ? 'Card + thread reply'
         : 'Channel card'
   const notAnnounced = !dm && o.status === 'sent' && !!o.detail?.startsWith('Not posted')
-  const to = dm
+  // The query returns the firing's current card, not this row's historical
+  // destination. A pending repost instead targets the channel configured now.
+  const pendingRepost = !dm && o.status === 'pending' && !!o.payload.repost
+  const cardChannel = pendingRepost ? configuredChannel : (o.card_channel_id ?? configuredChannel)
+  const destination = dm
     ? (o.recipient_name ?? (o.payload.user_id ? `user #${o.payload.user_id}` : 'unknown'))
-    : `${PLATFORM[o.platform]} channel ${o.card_channel_id ?? (configuredChannel || '(not set)')}` +
-      (o.payload.thread && o.card_thread_id && o.platform === 'discord' ? `, thread ${o.card_thread_id}` : '')
+    : `${PLATFORM[o.platform]} channel ${cardChannel || '(not set)'}` +
+      (!pendingRepost && o.payload.thread && o.card_thread_id && o.platform === 'discord'
+        ? `, thread ${o.card_thread_id}`
+        : '')
   const message = dm ? o.payload.text : o.payload.thread
   const outcome =
     o.status === 'pending'
@@ -236,8 +242,8 @@ function NotificationItem({
         </span>
       </div>
       <dl className="kc-caption kc-caption--body grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
-        <dt className="kc-muted">To</dt>
-        <dd className="min-w-0 break-words text-[var(--ink)]">{to}</dd>
+        <dt className="kc-muted">{dm || pendingRepost ? 'To' : 'Current card'}</dt>
+        <dd className="min-w-0 break-words text-[var(--ink)]">{destination}</dd>
         {o.payload.firing_id && (
           <>
             <dt className="kc-muted">About</dt>
